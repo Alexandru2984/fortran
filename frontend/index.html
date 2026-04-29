@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Fortran Weather Sim</title>
+    <style>
+        body { margin: 0; padding: 0; background-color: #121212; color: #ffffff; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; display: flex; flex-direction: column; align-items: center; justify-content: center; height: 100vh; }
+        #app { text-align: center; }
+        canvas { border: 1px solid #333; box-shadow: 0 0 20px rgba(0, 0, 0, 0.5); border-radius: 8px; margin-top: 20px; image-rendering: pixelated; }
+        .controls { margin-top: 20px; display: flex; gap: 10px; justify-content: center; }
+        button { background-color: #bb86fc; color: #000; border: none; padding: 10px 20px; font-size: 16px; border-radius: 4px; cursor: pointer; font-weight: bold; transition: background-color 0.2s; }
+        button:hover { background-color: #9965f4; }
+        button:disabled { background-color: #555; color: #888; cursor: not-allowed; }
+        h1 { margin-bottom: 5px; }
+        p.subtitle { color: #aaaaaa; margin-top: 0; }
+    </style>
+</head>
+<body>
+    <div id="app">
+        <h1>Fortran Sim Engine</h1>
+        <p class="subtitle">2D Heat Diffusion Model</p>
+        <canvas id="simCanvas" width="500" height="500"></canvas>
+        <div class="controls">
+            <button id="startBtn">Start</button>
+            <button id="stopBtn" disabled>Stop</button>
+            <button id="resetBtn">Reset</button>
+        </div>
+    </div>
+    <script>
+        const canvas = document.getElementById('simCanvas');
+        const ctx = canvas.getContext('2d');
+        let running = false;
+        let animationId;
+        const startBtn = document.getElementById('startBtn');
+        const stopBtn = document.getElementById('stopBtn');
+
+        const colors = [];
+        for(let i=0; i<=100; i++) {
+            // Cold (blue) to Hot (red) map
+            const r = Math.min(255, i * 2.55);
+            const b = Math.min(255, 255 - i * 2.55);
+            colors.push(`rgb(${Math.floor(r)}, 0, ${Math.floor(b)})`);
+        }
+
+        function drawGrid(grid, nx, ny) {
+            const w = canvas.width / nx;
+            const h = canvas.height / ny;
+            
+            for (let j = 0; j < ny; j++) {
+                for (let i = 0; i < nx; i++) {
+                    let val = Math.max(0, Math.min(100, grid[j * nx + i]));
+                    ctx.fillStyle = colors[Math.floor(val)];
+                    ctx.fillRect(i * w, j * h, Math.ceil(w), Math.ceil(h));
+                }
+            }
+        }
+
+        async function fetchState() {
+            try {
+                const res = await fetch('/api/simulate');
+                const data = await res.json();
+                if(data.grid) {
+                    drawGrid(data.grid, data.nx, data.ny);
+                }
+            } catch (e) {
+                console.error("Fetch error", e);
+            }
+        }
+
+        async function loop() {
+            if (!running) return;
+            await fetchState();
+            // throttle a bit if needed, or just let requestAnimationFrame sync with screen
+            animationId = requestAnimationFrame(loop);
+        }
+
+        startBtn.addEventListener('click', () => {
+            if (!running) { 
+                running = true; 
+                startBtn.disabled = true;
+                stopBtn.disabled = false;
+                loop(); 
+            }
+        });
+        
+        stopBtn.addEventListener('click', () => {
+            running = false;
+            startBtn.disabled = false;
+            stopBtn.disabled = true;
+        });
+        
+        document.getElementById('resetBtn').addEventListener('click', async () => {
+            running = false;
+            startBtn.disabled = false;
+            stopBtn.disabled = true;
+            await fetch('/api/reset');
+            await fetchState();
+        });
+        
+        // Initial render without advancing simulation
+        fetch('/api/reset').then(() => fetchState());
+    </script>
+</body>
+</html>

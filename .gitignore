@@ -1,0 +1,7 @@
+build/
+logs/
+binaries
+*.o
+*.mod
+node_modules/
+dist/
