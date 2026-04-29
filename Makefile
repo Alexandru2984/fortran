@@ -1,20 +1,20 @@
 FC = gfortran
 CC = gcc
-CFLAGS = -O3 -Wall
-FFLAGS = -O3 -Wall
+CFLAGS = -O3 -Wall -fstack-protector-strong -D_FORTIFY_SOURCE=2 -fPIE -Wformat -Wformat-security -Werror=format-security
+FFLAGS = -O3 -Wall -fstack-protector-strong -fPIE
 
-all: build/server
+all: build/fortran_server
 
-build/server: build/sim.o build/server.o
-	$(CC) $(CFLAGS) -o build/server build/sim.o build/server.o -lgfortran
+build/fortran_server: build/sim.o build/fortran_server.o
+	$(CC) $(CFLAGS) -o build/fortran_server build/sim.o build/fortran_server.o -lgfortran -lm -pie -Wl,-z,relro,-z,now
 
 build/sim.o: src/sim.f90
 	@mkdir -p build
 	$(FC) $(FFLAGS) -c src/sim.f90 -o build/sim.o -J build/
 
-build/server.o: api/server.c
+build/fortran_server.o: api/server.c
 	@mkdir -p build
-	$(CC) $(CFLAGS) -c api/server.c -o build/server.o
+	$(CC) $(CFLAGS) -c api/server.c -o build/fortran_server.o
 
 clean:
 	rm -rf build/* logs/port.info

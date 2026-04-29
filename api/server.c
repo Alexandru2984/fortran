@@ -5,18 +5,26 @@
 #include <sys/socket.h>
 #include <netinet/in.h>
 #include <arpa/inet.h>
+#include <math.h>
 
-#define NX 50
-#define NY 50
+#define SAFE(v) (isfinite(v) ? (v) : 0.0)
+
+#define NX 100
+#define NY 100
 #define PORT 8080
 
-extern void init_grid(double* grid, int nx, int ny);
-extern void step_grid(const double* grid, double* next_grid, int nx, int ny, double diff_rate);
+extern void init_grid(double* h, double* u, double* v, double* t, double* q, double* z, int nx, int ny);
+extern void step_grid(const double* h, const double* u, const double* v, 
+                      const double* t, const double* q, const double* z, 
+                      double* h_nxt, double* u_nxt, double* v_nxt, 
+                      double* t_nxt, double* q_nxt, int nx, int ny);
+extern void interact(double* h, double* u, double* v, double* t, double* q, double* z, 
+                     int nx, int ny, int cx, int cy, int brush_type, double val);
 
-double grid[NX * NY];
-double next_grid[NX * NY];
+double h[NX * NY], u[NX * NY], v[NX * NY], t_temp[NX * NY], q_moist[NX * NY], z_terr[NX * NY];
+double h_nxt[NX * NY], u_nxt[NX * NY], v_nxt[NX * NY], t_nxt[NX * NY], q_nxt[NX * NY];
 
-void send_response(int client_fd, const char* status, const char* content_type, const char* body) {
+void send_response(int client_fd, const char* status, const char* content_type, const char* body, size_t len) {
     char header[1024];
     snprintf(header, sizeof(header), 
         "HTTP/1.1 %s\r\n"
@@ -24,38 +32,80 @@ void send_response(int client_fd, const char* status, const char* content_type, 
         "Access-Control-Allow-Origin: *\r\n"
         "Content-Length: %zu\r\n"
         "Connection: close\r\n\r\n", 
-        status, content_type, strlen(body));
-    write(client_fd, header, strlen(header));
-    write(client_fd, body, strlen(body));
+        status, content_type, len);
+    if (write(client_fd, header, strlen(header)) < 0) return;
+    if (write(client_fd, body, len) < 0) return;
 }
 
 void handle_request(int client_fd, char* request) {
     if (strncmp(request, "GET /api/status", 15) == 0) {
-        send_response(client_fd, "200 OK", "application/json", "{\"status\":\"ok\"}");
+        const char* msg = "{\"status\":\"ok\"}";
+        send_response(client_fd, "200 OK", "application/json", msg, strlen(msg));
     } else if (strncmp(request, "GET /api/simulate", 17) == 0) {
-        step_grid(grid, next_grid, NX, NY, 0.2);
-        memcpy(grid, next_grid, sizeof(grid));
+        step_grid(h, u, v, t_temp, q_moist, z_terr, h_nxt, u_nxt, v_nxt, t_nxt, q_nxt, NX, NY);
+        memcpy(h, h_nxt, sizeof(h));
+        memcpy(u, u_nxt, sizeof(u));
+        memcpy(v, v_nxt, sizeof(v));
+        memcpy(t_temp, t_nxt, sizeof(t_temp));
+        memcpy(q_moist, q_nxt, sizeof(q_moist));
         
-        char* json = malloc(NX * NY * 32 + 1024);
-        char* ptr = json;
-        ptr += sprintf(ptr, "{\"grid\":[");
-        for (int i=0; i<NX*NY; i++) {
-            ptr += sprintf(ptr, "%.2f%s", grid[i], (i == NX*NY-1) ? "" : ",");
+        // Allocate 1.5MB for JSON building to be absolutely safe
+        size_t alloc_size = 1500000; 
+        char* json = malloc(alloc_size);
+        if(!json) {
+            const char* err = "{\"error\":\"memory\"}";
+            send_response(client_fd, "500 Internal Server Error", "application/json", err, strlen(err));
+            return;
         }
-        sprintf(ptr, "], \"nx\":%d, \"ny\":%d}", NX, NY);
         
-        send_response(client_fd, "200 OK", "application/json", json);
+        char* ptr = json;
+        ptr += sprintf(ptr, "{\"nx\":%d,\"ny\":%d,\"h\":[", NX, NY);
+        for(int i=0; i<NX*NY; i++) ptr += sprintf(ptr, "%.2f%s", SAFE(h[i]), (i==NX*NY-1)?"":",");
+        ptr += sprintf(ptr, "],\"u\":[");
+        for(int i=0; i<NX*NY; i++) ptr += sprintf(ptr, "%.2f%s", SAFE(u[i]), (i==NX*NY-1)?"":",");
+        ptr += sprintf(ptr, "],\"v\":[");
+        for(int i=0; i<NX*NY; i++) ptr += sprintf(ptr, "%.2f%s", SAFE(v[i]), (i==NX*NY-1)?"":",");
+        ptr += sprintf(ptr, "],\"t\":[");
+        for(int i=0; i<NX*NY; i++) ptr += sprintf(ptr, "%.2f%s", SAFE(t_temp[i]), (i==NX*NY-1)?"":",");
+        ptr += sprintf(ptr, "],\"q\":[");
+        for(int i=0; i<NX*NY; i++) ptr += sprintf(ptr, "%.2f%s", SAFE(q_moist[i]), (i==NX*NY-1)?"":",");
+        ptr += sprintf(ptr, "],\"z\":[");
+        for(int i=0; i<NX*NY; i++) ptr += sprintf(ptr, "%.2f%s", SAFE(z_terr[i]), (i==NX*NY-1)?"":",");
+        sprintf(ptr, "]}");
+        
+        send_response(client_fd, "200 OK", "application/json", json, strlen(json));
         free(json);
     } else if (strncmp(request, "GET /api/reset", 14) == 0) {
-        init_grid(grid, NX, NY);
-        send_response(client_fd, "200 OK", "application/json", "{\"status\":\"reset\"}");
+        init_grid(h, u, v, t_temp, q_moist, z_terr, NX, NY);
+        const char* msg = "{\"status\":\"reset\"}";
+        send_response(client_fd, "200 OK", "application/json", msg, strlen(msg));
+    } else if (strncmp(request, "GET /api/interact", 16) == 0) {
+        int cx = NX/2, cy = NY/2, btype = 1;
+        double val = 1.0;
+        char* px = strstr(request, "x="); if (px) cx = atoi(px + 2);
+        char* py = strstr(request, "y="); if (py) cy = atoi(py + 2);
+        char* pt = strstr(request, "btype="); if (pt) btype = atoi(pt + 6);
+        char* pv = strstr(request, "val="); if (pv) val = SAFE(atof(pv + 4));
+        
+        // Security bounds checking
+        if (cx < 0) { cx = 0; }
+        if (cx >= NX) { cx = NX - 1; }
+        if (cy < 0) { cy = 0; }
+        if (cy >= NY) { cy = NY - 1; }
+        if (val < -1000.0) { val = -1000.0; }
+        if (val > 1000.0) { val = 1000.0; }
+        
+        interact(h, u, v, t_temp, q_moist, z_terr, NX, NY, cx, cy, btype, val);
+        const char* msg = "{\"status\":\"interacted\"}";
+        send_response(client_fd, "200 OK", "application/json", msg, strlen(msg));
     } else {
-        send_response(client_fd, "404 Not Found", "text/plain", "Not Found");
+        const char* msg = "Not Found";
+        send_response(client_fd, "404 Not Found", "text/plain", msg, strlen(msg));
     }
 }
 
 int main(int argc, char *argv[]) {
-    init_grid(grid, NX, NY);
+    init_grid(h, u, v, t_temp, q_moist, z_terr, NX, NY);
 
     int server_fd;
     struct sockaddr_in address;
@@ -86,7 +136,6 @@ int main(int argc, char *argv[]) {
 
     printf("Server listening on port %d\n", port);
     
-    // Write port to a file so deployment scripts know where it bound
     FILE *f = fopen("logs/port.info", "w");
     if(f) {
         fprintf(f, "%d\n", port);
@@ -97,9 +146,17 @@ int main(int argc, char *argv[]) {
         int client_fd = accept(server_fd, (struct sockaddr *)&address, (socklen_t*)&addrlen);
         if (client_fd < 0) continue;
         
+        struct timeval tv;
+        tv.tv_sec = 3;
+        tv.tv_usec = 0;
+        setsockopt(client_fd, SOL_SOCKET, SO_RCVTIMEO, (const char*)&tv, sizeof tv);
+        
         char buffer[1024] = {0};
-        read(client_fd, buffer, 1024);
-        handle_request(client_fd, buffer);
+        int bytes_read = read(client_fd, buffer, 1023);
+        if (bytes_read > 0) {
+            buffer[bytes_read] = '\0';
+            handle_request(client_fd, buffer);
+        }
         close(client_fd);
     }
     return 0;

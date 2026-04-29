@@ -3,102 +3,626 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Fortran Weather Sim</title>
+    <title>Fortran Weather Engine | Professional Simulation</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
     <style>
-        body { margin: 0; padding: 0; background-color: #121212; color: #ffffff; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; display: flex; flex-direction: column; align-items: center; justify-content: center; height: 100vh; }
-        #app { text-align: center; }
-        canvas { border: 1px solid #333; box-shadow: 0 0 20px rgba(0, 0, 0, 0.5); border-radius: 8px; margin-top: 20px; image-rendering: pixelated; }
-        .controls { margin-top: 20px; display: flex; gap: 10px; justify-content: center; }
-        button { background-color: #bb86fc; color: #000; border: none; padding: 10px 20px; font-size: 16px; border-radius: 4px; cursor: pointer; font-weight: bold; transition: background-color 0.2s; }
-        button:hover { background-color: #9965f4; }
-        button:disabled { background-color: #555; color: #888; cursor: not-allowed; }
-        h1 { margin-bottom: 5px; }
-        p.subtitle { color: #aaaaaa; margin-top: 0; }
+        :root {
+            --bg-base: #0f1115;
+            --bg-panel: #1a1c23;
+            --bg-input: #252830;
+            --border-color: #2d313a;
+            --text-main: #e2e8f0;
+            --text-muted: #94a3b8;
+            --accent: #3b82f6;
+            --accent-hover: #2563eb;
+            --danger: #ef4444;
+            --danger-hover: #dc2626;
+            --success: #10b981;
+            --success-hover: #059669;
+            --radius: 8px;
+        }
+
+        * { box-sizing: border-box; }
+
+        body {
+            margin: 0;
+            padding: 0;
+            background-color: var(--bg-base);
+            color: var(--text-main);
+            font-family: 'Inter', sans-serif;
+            display: flex;
+            height: 100vh;
+            overflow: hidden;
+        }
+
+        /* Sidebar / Controls */
+        .sidebar {
+            width: 340px;
+            background-color: var(--bg-panel);
+            border-right: 1px solid var(--border-color);
+            display: flex;
+            flex-direction: column;
+            overflow-y: auto;
+        }
+
+        .header {
+            padding: 20px;
+            border-bottom: 1px solid var(--border-color);
+        }
+
+        .header h1 {
+            margin: 0;
+            font-size: 1.25rem;
+            font-weight: 600;
+            color: #fff;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        
+        .header h1::before {
+            content: '';
+            display: block;
+            width: 12px;
+            height: 12px;
+            background-color: var(--accent);
+            border-radius: 50%;
+            box-shadow: 0 0 10px var(--accent);
+        }
+
+        .header p {
+            margin: 5px 0 0 0;
+            font-size: 0.85rem;
+            color: var(--text-muted);
+        }
+
+        .section {
+            padding: 20px;
+            border-bottom: 1px solid var(--border-color);
+        }
+
+        .section-title {
+            font-size: 0.75rem;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            color: var(--text-muted);
+            margin-bottom: 15px;
+            font-weight: 600;
+        }
+
+        /* Form Controls */
+        .control-group {
+            margin-bottom: 15px;
+        }
+        .control-group:last-child {
+            margin-bottom: 0;
+        }
+
+        label {
+            display: block;
+            font-size: 0.875rem;
+            margin-bottom: 6px;
+            font-weight: 500;
+        }
+
+        select, input[type="range"] {
+            width: 100%;
+            padding: 8px 12px;
+            background-color: var(--bg-input);
+            border: 1px solid var(--border-color);
+            color: var(--text-main);
+            border-radius: 6px;
+            font-family: inherit;
+            font-size: 0.875rem;
+            outline: none;
+            transition: border-color 0.2s;
+            cursor: pointer;
+        }
+
+        select:focus, input[type="range"]:focus {
+            border-color: var(--accent);
+        }
+
+        .checkbox-wrapper {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            cursor: pointer;
+            font-size: 0.875rem;
+            user-select: none;
+        }
+
+        .checkbox-wrapper input {
+            cursor: pointer;
+            width: 16px;
+            height: 16px;
+            accent-color: var(--accent);
+        }
+
+        /* Legend */
+        .legend-container {
+            margin-top: 10px;
+        }
+        .legend-bar {
+            height: 6px;
+            width: 100%;
+            border-radius: 3px;
+            background: linear-gradient(to right, #0000ff, #ffffff, #ff0000);
+        }
+        .legend-labels {
+            display: flex;
+            justify-content: space-between;
+            font-size: 0.7rem;
+            color: var(--text-muted);
+            margin-top: 4px;
+        }
+
+        /* Buttons */
+        .button-group {
+            display: flex;
+            gap: 10px;
+            margin-top: 10px;
+        }
+
+        button {
+            flex: 1;
+            padding: 10px;
+            border: none;
+            border-radius: 6px;
+            font-family: inherit;
+            font-weight: 600;
+            font-size: 0.875rem;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+        }
+
+        button:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
+        .btn-primary { background-color: var(--accent); color: #fff; }
+        .btn-primary:hover:not(:disabled) { background-color: var(--accent-hover); }
+        
+        .btn-success { background-color: var(--success); color: #fff; }
+        .btn-success:hover:not(:disabled) { background-color: var(--success-hover); }
+        
+        .btn-danger { background-color: var(--danger); color: #fff; }
+        .btn-danger:hover:not(:disabled) { background-color: var(--danger-hover); }
+
+        .btn-outline { background-color: transparent; border: 1px solid var(--border-color); color: var(--text-main); }
+        .btn-outline:hover:not(:disabled) { background-color: var(--bg-input); }
+
+        /* Main Workspace */
+        .workspace {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            padding: 40px;
+            position: relative;
+            background-image: 
+                radial-gradient(circle at 100% 0%, #1e293b22 0%, transparent 50%),
+                radial-gradient(circle at 0% 100%, #1e293b22 0%, transparent 50%);
+        }
+
+        .canvas-wrapper {
+            position: relative;
+            padding: 10px;
+            background-color: var(--bg-panel);
+            border: 1px solid var(--border-color);
+            border-radius: 12px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+        }
+
+        canvas {
+            display: block;
+            border-radius: 8px;
+            cursor: crosshair;
+            image-rendering: pixelated; /* Crisp edges for the grid */
+            transition: opacity 0.2s;
+        }
+
+        .status-badge {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            background-color: var(--bg-panel);
+            border: 1px solid var(--border-color);
+            padding: 6px 12px;
+            border-radius: 20px;
+            font-size: 0.75rem;
+            font-weight: 600;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.3);
+        }
+
+        .indicator {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background-color: var(--text-muted);
+        }
+        .indicator.active { background-color: var(--success); box-shadow: 0 0 8px var(--success); }
+
+        /* Instructions Overlay */
+        .instructions {
+            margin-top: 20px;
+            color: var(--text-muted);
+            font-size: 0.85rem;
+            text-align: center;
+            max-width: 600px;
+            line-height: 1.5;
+        }
+        
+        .instructions kbd {
+            background-color: var(--bg-input);
+            border: 1px solid var(--border-color);
+            border-radius: 4px;
+            padding: 2px 6px;
+            font-family: monospace;
+            font-size: 0.8rem;
+            color: #fff;
+        }
+
     </style>
 </head>
 <body>
-    <div id="app">
-        <h1>Fortran Sim Engine</h1>
-        <p class="subtitle">2D Heat Diffusion Model</p>
-        <canvas id="simCanvas" width="500" height="500"></canvas>
-        <div class="controls">
-            <button id="startBtn">Start</button>
-            <button id="stopBtn" disabled>Stop</button>
-            <button id="resetBtn">Reset</button>
+
+    <div class="sidebar">
+        <div class="header">
+            <h1>Fortran Engine</h1>
+            <p>High-Performance Weather Model</p>
+        </div>
+
+        <div class="section">
+            <div class="section-title">Simulation Control</div>
+            <div class="button-group">
+                <button id="startBtn" class="btn-success">▶ Start</button>
+                <button id="stopBtn" class="btn-danger" disabled>⏸ Pause</button>
+            </div>
+            <div class="button-group">
+                <button id="stepBtn" class="btn-outline">⏭ Step Once</button>
+                <button id="resetBtn" class="btn-outline">↺ Reset State</button>
+            </div>
+        </div>
+
+        <div class="section">
+            <div class="section-title">Visualization</div>
+            
+            <div class="control-group">
+                <label for="viewMode">Active Data Layer</label>
+                <select id="viewMode">
+                    <option value="temp">🌡️ Temperature</option>
+                    <option value="pressure">🌪️ Pressure Dynamics</option>
+                    <option value="moisture">☁️ Moisture & Precipitation</option>
+                    <option value="terrain">⛰️ Terrain Elevation</option>
+                </select>
+                
+                <div class="legend-container">
+                    <div id="legendBar" class="legend-bar"></div>
+                    <div class="legend-labels">
+                        <span id="legendMin">Low</span>
+                        <span id="legendMax">High</span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="control-group" style="margin-top: 20px;">
+                <label class="checkbox-wrapper">
+                    <input type="checkbox" id="showWind" checked>
+                    Overlay Wind Vectors (Velocity)
+                </label>
+            </div>
+            <div class="control-group">
+                <label class="checkbox-wrapper">
+                    <input type="checkbox" id="smoothRender">
+                    Smooth Rendering (Bilinear)
+                </label>
+            </div>
+        </div>
+
+        <div class="section">
+            <div class="section-title">Interactive Tools (Brush)</div>
+            
+            <div class="control-group">
+                <label for="brushType">Tool Selection</label>
+                <select id="brushType">
+                    <optgroup label="Atmosphere">
+                        <option value="1">➕ High Pressure (Anticyclone)</option>
+                        <option value="-1">➖ Low Pressure (Cyclone)</option>
+                    </optgroup>
+                    <optgroup label="Thermodynamics">
+                        <option value="2">🔥 Inject Heat</option>
+                        <option value="-2">❄️ Inject Cold</option>
+                    </optgroup>
+                    <optgroup label="Hydrology">
+                        <option value="3">💧 Add Moisture (Lake/Ocean)</option>
+                    </optgroup>
+                    <optgroup label="Geology">
+                        <option value="4">⛰️ Raise Mountain</option>
+                        <option value="-4">🕳️ Dig Trench</option>
+                    </optgroup>
+                </select>
+            </div>
+            
+            <div class="control-group">
+                <label for="brushSize">Brush Size</label>
+                <input type="range" id="brushSize" min="1" max="10" value="5">
+            </div>
         </div>
     </div>
+
+    <div class="workspace">
+        <div class="status-badge">
+            <div id="statusDot" class="indicator"></div>
+            <span id="statusText">Paused</span>
+        </div>
+        
+        <div class="canvas-wrapper">
+            <!-- Canvas is logical 100x100, rendered at 600x600 -->
+            <canvas id="simCanvas" width="100" height="100" style="width: 600px; height: 600px;"></canvas>
+        </div>
+        
+        <div class="instructions">
+            <strong>Pro Tip:</strong> Click and drag on the canvas to paint continuously using the selected interactive tool. The simulation reacts to terrain and thermal changes in real-time. Turn on <strong>Smooth Rendering</strong> for a fluid look.
+        </div>
+    </div>
+
     <script>
         const canvas = document.getElementById('simCanvas');
         const ctx = canvas.getContext('2d');
-        let running = false;
-        let animationId;
+        
+        // UI Elements
+        const viewMode = document.getElementById('viewMode');
+        const brushType = document.getElementById('brushType');
+        const brushSize = document.getElementById('brushSize');
+        const showWind = document.getElementById('showWind');
+        const smoothRender = document.getElementById('smoothRender');
+        const legendBar = document.getElementById('legendBar');
+        const legendMin = document.getElementById('legendMin');
+        const legendMax = document.getElementById('legendMax');
+        
         const startBtn = document.getElementById('startBtn');
         const stopBtn = document.getElementById('stopBtn');
-
-        const colors = [];
-        for(let i=0; i<=100; i++) {
-            // Cold (blue) to Hot (red) map
-            const r = Math.min(255, i * 2.55);
-            const b = Math.min(255, 255 - i * 2.55);
-            colors.push(`rgb(${Math.floor(r)}, 0, ${Math.floor(b)})`);
-        }
-
-        function drawGrid(grid, nx, ny) {
-            const w = canvas.width / nx;
-            const h = canvas.height / ny;
-            
-            for (let j = 0; j < ny; j++) {
-                for (let i = 0; i < nx; i++) {
-                    let val = Math.max(0, Math.min(100, grid[j * nx + i]));
-                    ctx.fillStyle = colors[Math.floor(val)];
-                    ctx.fillRect(i * w, j * h, Math.ceil(w), Math.ceil(h));
-                }
+        const stepBtn = document.getElementById('stepBtn');
+        const resetBtn = document.getElementById('resetBtn');
+        const statusDot = document.getElementById('statusDot');
+        const statusText = document.getElementById('statusText');
+        
+        let running = false;
+        let animationId;
+        // Image data for fast pixel manipulation
+        let imageData = ctx.createImageData(canvas.width, canvas.height);
+        
+        // --- UI Updates ---
+        
+        function updateStatus(isRunning) {
+            if(isRunning) {
+                statusDot.classList.add('active');
+                statusText.innerText = "Running (Real-time)";
+                startBtn.disabled = true;
+                stopBtn.disabled = false;
+                stepBtn.disabled = true;
+            } else {
+                statusDot.classList.remove('active');
+                statusText.innerText = "Paused";
+                startBtn.disabled = false;
+                stopBtn.disabled = true;
+                stepBtn.disabled = false;
             }
         }
+
+        smoothRender.addEventListener('change', (e) => {
+            canvas.style.imageRendering = e.target.checked ? 'auto' : 'pixelated';
+        });
+
+        viewMode.addEventListener('change', () => {
+            const v = viewMode.value;
+            if(v === 'temp') {
+                legendBar.style.background = 'linear-gradient(to right, #1e3a8a, #ffffff, #991b1b)';
+                legendMin.innerText = "Cold (0°C)"; legendMax.innerText = "Hot (40°C)";
+            } else if(v === 'pressure') {
+                legendBar.style.background = 'linear-gradient(to right, #0f172a, #0ea5e9, #ffffff)';
+                legendMin.innerText = "Low (Storm)"; legendMax.innerText = "High (Clear)";
+            } else if(v === 'moisture') {
+                legendBar.style.background = 'linear-gradient(to right, #1e293b, #94a3b8, #3b82f6)';
+                legendMin.innerText = "Dry"; legendMax.innerText = "Heavy Rain";
+            } else if(v === 'terrain') {
+                legendBar.style.background = 'linear-gradient(to right, #064e3b, #d97706, #f8fafc)';
+                legendMin.innerText = "Sea Level"; legendMax.innerText = "High Peaks";
+            }
+            if(!running) fetchState();
+        });
+
+        // --- Color Mapping ---
+        
+        function setPixel(imgData, idx, r, g, b) {
+            const i = idx * 4;
+            imgData.data[i] = r;
+            imgData.data[i+1] = g;
+            imgData.data[i+2] = b;
+            imgData.data[i+3] = 255; // Alpha
+        }
+
+        function renderDataToCanvas(data) {
+            const nx = data.nx;
+            const ny = data.ny;
+            const mode = viewMode.value;
+            
+            // Map data to pixels
+            for (let i = 0; i < nx * ny; i++) {
+                let r, g, b;
+                
+                if (mode === 'temp') {
+                    // T: 0 to 40
+                    const norm = Math.max(0, Math.min(1, data.t[i] / 40.0));
+                    if(norm < 0.5) {
+                        const c = norm * 2;
+                        r = Math.floor(c * 255); g = Math.floor(c * 255); b = 255;
+                    } else {
+                        const c = (1 - norm) * 2;
+                        r = 255; g = Math.floor(c * 255); b = Math.floor(c * 255);
+                    }
+                } 
+                else if (mode === 'pressure') {
+                    // H: ~0.5 to 1.5 -> mapped 0 to 1
+                    const norm = Math.max(0, Math.min(1, (data.h[i] - 0.5) / 1.0));
+                    r = Math.floor(norm * 200); g = Math.floor(norm * 255); b = 255;
+                } 
+                else if (mode === 'moisture') {
+                    // Q: 0 to 2.0
+                    const norm = Math.max(0, Math.min(1, data.q[i] / 2.0));
+                    const base = 50 + (1-norm)*100;
+                    r = base; g = base; b = base + norm*105;
+                } 
+                else if (mode === 'terrain') {
+                    // Z: 0 to 1.0
+                    const z = data.z[i];
+                    if (z < 0.05) { r = 6; g = 78; b = 59; } // Sea level / flat
+                    else {
+                        const norm = Math.max(0, Math.min(1, z));
+                        r = Math.floor(80 + norm*150); g = Math.floor(100 - norm*50); b = Math.floor(20 + norm*200);
+                    }
+                }
+                
+                // Add soft shadows for mountains if not in terrain mode
+                if (mode !== 'terrain' && data.z[i] > 0.1) {
+                    const shadow = 1.0 - Math.min(0.5, data.z[i]);
+                    r = Math.floor(r * shadow);
+                    g = Math.floor(g * shadow);
+                    b = Math.floor(b * shadow);
+                }
+
+                setPixel(imageData, i, r, g, b);
+            }
+            
+            ctx.putImageData(imageData, 0, 0);
+
+            // Render Wind Vectors
+            if (showWind.checked) {
+                // We draw vectors directly on the canvas using standard API
+                ctx.strokeStyle = 'rgba(255, 255, 255, 0.6)';
+                ctx.lineWidth = 0.5;
+                ctx.beginPath();
+                // Draw every 5th cell to prevent clutter
+                for (let j = 2; j < ny; j += 5) {
+                    for (let i = 2; i < nx; i += 5) {
+                        const idx = j * nx + i;
+                        const u = data.u[idx];
+                        const v = data.v[idx];
+                        const speed = Math.sqrt(u*u + v*v);
+                        
+                        if (speed > 0.05) {
+                            // Scale vector visually
+                            const ax = u * 4.0;
+                            const ay = v * 4.0;
+                            
+                            ctx.moveTo(i, j);
+                            ctx.lineTo(i + ax, j + ay);
+                            
+                            // Arrowhead
+                            const headlen = 1.0; 
+                            const angle = Math.atan2(ay, ax);
+                            ctx.lineTo(i + ax - headlen * Math.cos(angle - Math.PI / 6), 
+                                       j + ay - headlen * Math.sin(angle - Math.PI / 6));
+                            ctx.moveTo(i + ax, j + ay);
+                            ctx.lineTo(i + ax - headlen * Math.cos(angle + Math.PI / 6), 
+                                       j + ay - headlen * Math.sin(angle + Math.PI / 6));
+                        }
+                    }
+                }
+                ctx.stroke();
+            }
+        }
+
+        // --- Network & Loop ---
 
         async function fetchState() {
             try {
                 const res = await fetch('/api/simulate');
+                if(!res.ok) throw new Error("Server response not OK");
                 const data = await res.json();
-                if(data.grid) {
-                    drawGrid(data.grid, data.nx, data.ny);
+                if(data.h) {
+                    renderDataToCanvas(data);
                 }
             } catch (e) {
                 console.error("Fetch error", e);
+                running = false;
+                updateStatus(false);
+                statusText.innerText = "Error (Disconnected)";
+                statusDot.style.backgroundColor = "var(--danger)";
             }
         }
 
         async function loop() {
             if (!running) return;
             await fetchState();
-            // throttle a bit if needed, or just let requestAnimationFrame sync with screen
             animationId = requestAnimationFrame(loop);
         }
 
+        // --- Interaction (Painting) ---
+        
+        let isDragging = false;
+        
+        async function applyBrush(e) {
+            const rect = canvas.getBoundingClientRect();
+            // Map the visual size (600) to the logical size (100)
+            const scaleX = canvas.width / rect.width;
+            const scaleY = canvas.height / rect.height;
+            
+            const x = Math.floor((e.clientX - rect.left) * scaleX);
+            const y = Math.floor((e.clientY - rect.top) * scaleY);
+            
+            const bval = parseInt(brushType.value);
+            const type = Math.abs(bval);
+            // Magnitude based on brush size and positive/negative type
+            const magnitude = (bval > 0 ? 1 : -1) * (parseInt(brushSize.value) * 0.2);
+            
+            await fetch(`/api/interact?x=${x}&y=${y}&btype=${type}&val=${magnitude}`);
+            if (!running) fetchState(); // immediate feedback
+        }
+
+        canvas.addEventListener('mousedown', (e) => { isDragging = true; applyBrush(e); });
+        canvas.addEventListener('mousemove', (e) => { if(isDragging) applyBrush(e); });
+        window.addEventListener('mouseup', () => { isDragging = false; });
+        window.addEventListener('mouseleave', () => { isDragging = false; }); // catch drags outside
+
+        // --- Event Listeners ---
+        
         startBtn.addEventListener('click', () => {
             if (!running) { 
                 running = true; 
-                startBtn.disabled = true;
-                stopBtn.disabled = false;
+                updateStatus(true);
                 loop(); 
             }
         });
         
         stopBtn.addEventListener('click', () => {
             running = false;
-            startBtn.disabled = false;
-            stopBtn.disabled = true;
+            updateStatus(false);
         });
-        
-        document.getElementById('resetBtn').addEventListener('click', async () => {
-            running = false;
-            startBtn.disabled = false;
-            stopBtn.disabled = true;
-            await fetch('/api/reset');
+
+        stepBtn.addEventListener('click', async () => {
             await fetchState();
         });
         
-        // Initial render without advancing simulation
+        resetBtn.addEventListener('click', async () => {
+            await fetch('/api/reset');
+            if (!running) fetchState();
+        });
+        
+        showWind.addEventListener('change', () => { if(!running) fetchState(); });
+        
+        // Initialize
+        viewMode.dispatchEvent(new Event('change'));
         fetch('/api/reset').then(() => fetchState());
     </script>
 </body>

@@ -1,0 +1,21 @@
+[Unit]
+Description=Fortran Weather Simulation Engine API
+After=network.target
+
+[Service]
+Type=simple
+User=micu
+WorkingDirectory=/home/micu/fortran
+ExecStart=/home/micu/fortran/build/fortran_server
+Restart=on-failure
+RestartSec=5
+StandardOutput=syslog
+StandardError=syslog
+SyslogIdentifier=fortran-sim
+NoNewPrivileges=yes
+ProtectSystem=full
+ProtectHome=read-only
+ReadWritePaths=/home/micu/fortran/logs
+
+[Install]
+WantedBy=multi-user.target
