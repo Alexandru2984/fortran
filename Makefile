@@ -1,6 +1,6 @@
 FC = gfortran
 CC = gcc
-CFLAGS = -O3 -Wall -fstack-protector-strong -D_FORTIFY_SOURCE=2 -fPIE -Wformat -Wformat-security -Werror=format-security
+CFLAGS = -O3 -Wall -fstack-protector-strong -D_FORTIFY_SOURCE=2 -fPIE -Wformat -Wformat-security -Werror=format-security -pthread
 FFLAGS = -O3 -Wall -fstack-protector-strong -fPIE
 
 all: build/fortran_server
