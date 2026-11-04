@@ -1,5 +1,6 @@
 module simulation
   use iso_c_binding, only: c_int, c_double, c_char, c_null_char
+  use, intrinsic :: ieee_arithmetic, only: ieee_is_nan
   implicit none
   private
 
@@ -548,14 +549,14 @@ contains
         n_ice(i, j) = min(1.0_c_double, max(0.0_c_double, n_ice(i, j)))
         n_aero(i, j) = min(5.0_c_double, max(0.0_c_double, n_aero(i, j)))
 
-        if (n_h(i, j) /= n_h(i, j)) n_h(i, j) = 1.0_c_double
-        if (n_u(i, j) /= n_u(i, j)) n_u(i, j) = 0.0_c_double
-        if (n_v(i, j) /= n_v(i, j)) n_v(i, j) = 0.0_c_double
-        if (n_t(i, j) /= n_t(i, j)) n_t(i, j) = eq_temp
-        if (n_q(i, j) /= n_q(i, j)) n_q(i, j) = 0.4_c_double
-        if (n_rain(i, j) /= n_rain(i, j)) n_rain(i, j) = 0.0_c_double
-        if (n_ice(i, j) /= n_ice(i, j)) n_ice(i, j) = 0.0_c_double
-        if (n_aero(i, j) /= n_aero(i, j)) n_aero(i, j) = 0.0_c_double
+        if (ieee_is_nan(n_h(i, j))) n_h(i, j) = 1.0_c_double
+        if (ieee_is_nan(n_u(i, j))) n_u(i, j) = 0.0_c_double
+        if (ieee_is_nan(n_v(i, j))) n_v(i, j) = 0.0_c_double
+        if (ieee_is_nan(n_t(i, j))) n_t(i, j) = eq_temp
+        if (ieee_is_nan(n_q(i, j))) n_q(i, j) = 0.4_c_double
+        if (ieee_is_nan(n_rain(i, j))) n_rain(i, j) = 0.0_c_double
+        if (ieee_is_nan(n_ice(i, j))) n_ice(i, j) = 0.0_c_double
+        if (ieee_is_nan(n_aero(i, j))) n_aero(i, j) = 0.0_c_double
       end do
     end do
 

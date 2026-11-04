@@ -1,0 +1,17 @@
+{
+  "name": "Fortran Planetary & Atmospheric Weather Engine",
+  "short_name": "Fortran NWP",
+  "description": "Interactive 2D Planetary & Atmospheric Numerical Weather Prediction engine powered by Modern Fortran.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#070a12",
+  "theme_color": "#0b0f19",
+  "icons": [
+    {
+      "src": "/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

@@ -1,41 +1,46 @@
-# Fortran Weather Simulation Engine
+# Fortran Planetary & Atmospheric Weather Engine
 
-## Project Overview
-A web-based 2D environmental simulation engine. The core simulation is executed in Fortran for high performance, communicating via a lightweight C API to a modern HTML5 Canvas-based frontend.
+A high-performance 2D Numerical Weather Prediction (NWP) and planetary climate simulation engine powered natively by **Modern Fortran (Fortran 2008/2018)** via `iso_c_binding`.
 
-## Architecture
-- **Backend (Fortran):** Handles the mathematical modeling of heat diffusion using finite difference methods.
-- **API (C):** A lightweight custom HTTP server written in C that links directly against the Fortran compiled code. It exposes REST endpoints (`/api/status`, `/api/simulate`, `/api/reset`).
-- **Frontend (Vanilla JS + HTML5 Canvas):** A fast, responsive, and dark-themed UI that fetches grid states from the API and renders them smoothly.
+## Key Features
 
-## Build Instructions
-1. Ensure you have `gfortran` and `gcc` installed.
-2. Run `make` in the root directory:
-   ```bash
-   make
-   ```
-   This will compile the Fortran and C code into a single `build/server` binary.
+- **10-Layer Multi-Physics Fortran Solver (`src/sim.f90`):**
+  - 2D Shallow-Water momentum & continuity equations with semi-implicit Crank-Nicolson Coriolis rotation.
+  - Baroclinic temperature & moisture advection-diffusion, orographic upslope cooling/condensation, and Foehn warming.
+  - Clausius-Clapeyron precipitation (`rain`), latent heat release, sea-ice / cryosphere albedo feedback (`ice`), and volcanic ash / aerosol dispersion & wet scavenging (`aero`).
+  - Diagnostic relative vorticity ($\zeta = \partial v/\partial x - \partial u/\partial y$), kinetic energy, enstrophy, and automated cyclone eye & heat dome tracking.
+- **6 Planetary Scenario Presets Generated in Fortran:**
+  1. **Earth Mid-Latitude Dynamics** — Continental cordilleras, westerly jet streams & Rossby waves.
+  2. **Category 5 Super-Typhoon** — Warm-core Rankine vortex with spiral rainbands.
+  3. **Supervolcano Caldera Eruption** — Thermal plume, pressure shockwave ring & stratospheric ash cloud.
+  4. **Snowball Earth Glaciation** — Ice-albedo feedback & polar vortex dynamics.
+  5. **Jovian Gas Giant & Great Red Spot** — Alternating zonal jet streams & anticyclonic vortex.
+  6. **Continental Heat Dome** — Blocking high-pressure ridge & extreme drought.
+- **Fortran Weather Sonde & 24-Hour Numerical Forecast (`/api/probe`):**
+  - Click any grid coordinate to deploy a virtual radiosonde calculated in Fortran: surface pressure (hPa), temperature & Magnus dew point (°C), wind speed (m/s, knots, Beaufort scale, compass rose), relative humidity, CAPE storm risk index, Air Quality Index (AQI), biome classification, and an 8-step (+3h to +24h) numerical point forecast.
+- **Responsive Workstation UI (`frontend/index.html`):**
+  - Desktop 3-column scientific workstation + mobile-first touch navigation (`touchstart`/`touchmove` painting).
+  - 8 visualization modes + 60 FPS animated wind streamline particles, pressure isobars, velocity vectors, and live telemetry charts.
 
-## Run Instructions
-1. Start the API server:
-   ```bash
-   ./build/server
-   ```
-   The server will attempt to bind to port 8080. If occupied, it will try the next available port and log the successful port to `logs/port.info`.
+## Build & Test Instructions
 
-2. The frontend is fully static and located in the `frontend/` directory.
+```bash
+# Compile Fortran engine and C HTTP server
+make
 
-## Deployment Details
-This application is designed to be served behind NGINX.
-- **Domain:** fortran.micutu.com
-- **Frontend:** NGINX serves `frontend/index.html` at `/`.
-- **API Proxy:** NGINX proxies `/api/` to `http://127.0.0.1:8080`.
+# Run Fortran unit tests and API/Security integration test suite
+make test
+```
 
-## Ports Used
-- API Backend: 8080 (or next available port, see `logs/port.info`)
-- NGINX: 80 / 443
+## API Endpoints
 
-## Troubleshooting
-- **Port occupied:** The C server auto-increments the port if 8080 is in use.
-- **Frontend not loading:** Check NGINX configuration and ensure the reverse proxy points to the correct port specified in `logs/port.info`.
-- **CORS/Routing Issues:** Ensure all frontend API calls use the `/api/` prefix to correctly hit the NGINX proxy.
+| Endpoint | Description |
+| :--- | :--- |
+| `GET /api/status` | Server health & Fortran global telemetry snapshot |
+| `GET /api/state` | Current 10-layer grid (`100x100`) + Fortran telemetry without advancing time |
+| `GET /api/simulate?steps=1..20` | Advance `N` physics sub-steps in Fortran and return updated state |
+| `GET /api/preset?id=1..6` | Initialize planetary scenario preset `1..6` in Fortran |
+| `GET /api/interact?x=..&y=..&btype=..&radius=..&val=..` | Apply interactive weather/terrain brush in Fortran |
+| `GET /api/params?solar=..&coriolis=..&co2=..&diffusion=..` | Update planetary forcing parameters in Fortran |
+| `GET /api/probe?x=..&y=..` | Run Fortran Weather Sonde & 24-hour numerical forecast at `(x, y)` |
+| `GET /api/telemetry` | Fetch Fortran global telemetry, cyclone tracker & time-series ring buffer |
