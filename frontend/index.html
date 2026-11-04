@@ -347,6 +347,120 @@
             margin-bottom: 12px;
         }
 
+        .metar-list {
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+            max-height: 330px;
+            overflow-y: auto;
+        }
+
+        .metar-card {
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: var(--radius-sm);
+            padding: 7px 9px;
+            cursor: pointer;
+            transition: border-color 0.15s ease, background 0.15s ease;
+        }
+
+        .metar-card:hover {
+            border-color: var(--accent);
+            background: var(--bg-hover);
+        }
+
+        .metar-top {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-size: 0.74rem;
+            margin-bottom: 3px;
+        }
+
+        .metar-icao {
+            font-family: var(--font-mono);
+            font-weight: 700;
+            color: var(--accent);
+            background: rgba(56, 189, 248, 0.12);
+            padding: 1px 5px;
+            border-radius: 3px;
+        }
+
+        .metar-raw {
+            font-family: var(--font-mono);
+            font-size: 0.67rem;
+            color: #e2e8f0;
+            background: var(--bg-deep);
+            padding: 4px 6px;
+            border-radius: 4px;
+            border: 1px solid rgba(148, 163, 184, 0.16);
+            word-break: break-all;
+        }
+
+        /* Docs Modal */
+        .modal-backdrop {
+            display: none;
+            position: fixed;
+            inset: 0;
+            background: rgba(5, 8, 17, 0.82);
+            backdrop-filter: blur(6px);
+            z-index: 120;
+            align-items: center;
+            justify-content: center;
+            padding: 18px;
+        }
+
+        .modal-backdrop.open {
+            display: flex;
+        }
+
+        .modal-card {
+            background: var(--bg-panel);
+            border: 1px solid var(--border-bright);
+            border-radius: var(--radius);
+            max-width: 780px;
+            width: 100%;
+            max-height: 86vh;
+            overflow-y: auto;
+            padding: 20px 24px;
+            box-shadow: 0 24px 60px rgba(0, 0, 0, 0.8);
+        }
+
+        .modal-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(310px, 1fr));
+            gap: 12px;
+            margin-top: 12px;
+        }
+
+        .doc-box {
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: var(--radius-sm);
+            padding: 11px 13px;
+            font-size: 0.77rem;
+            line-height: 1.48;
+            color: var(--text-secondary);
+        }
+
+        .doc-box h4 {
+            color: var(--accent);
+            font-size: 0.8rem;
+            margin-bottom: 5px;
+            font-family: var(--font-mono);
+        }
+
+        .doc-eq {
+            font-family: var(--font-mono);
+            font-size: 0.71rem;
+            color: #f8fafc;
+            background: var(--bg-deep);
+            padding: 5px 8px;
+            border-radius: 4px;
+            margin-top: 5px;
+            border-left: 2px solid var(--accent);
+        }
+
         .lab-tab-btn {
             border: none;
             background: transparent;
@@ -853,6 +967,7 @@
         </div>
 
         <div class="topbar-actions">
+            <button id="docsModalBtn" class="btn-sm" title="View Fortran 2018 Mathematical Equations &amp; Architecture">📖 Fortran Docs</button>
             <button id="exportPngBtn" class="btn-sm" title="Download Map Snapshot as PNG">📷 PNG</button>
             <button id="exportJsonBtn" class="btn-sm" title="Export Fortran Telemetry &amp; Grid JSON">⬇ JSON</button>
         </div>
@@ -980,6 +1095,14 @@
                         <input type="checkbox" id="chkGrid" checked>
                         <span>Lat/Lon Grid</span>
                     </label>
+                    <label class="toggle-item">
+                        <input type="checkbox" id="chkStations" checked>
+                        <span>METAR Stations</span>
+                    </label>
+                    <label class="toggle-item">
+                        <input type="checkbox" id="chkSpinGlobe">
+                        <span>Auto-Spin 3D</span>
+                    </label>
                 </div>
             </div>
 
@@ -1104,7 +1227,8 @@
                     <div class="hud-kv"><span>Wind:</span> <strong id="hudWind">-- m/s</strong></div>
                 </div>
                 <div class="hud-group">
-                    <div class="hud-kv"><span>Cyclone Eye:</span> <strong id="hudStorm">(50, 50) 1013 hPa</strong></div>
+                    <div class="hud-kv"><span>Eye:</span> <strong id="hudStorm">(50, 50) 1013 hPa</strong></div>
+                    <button id="projToggleBtn" class="btn-sm" title="Switch between 2D Equirectangular and 3D Orthographic Planetary Globe">🌐 3D Globe</button>
                 </div>
             </div>
 
@@ -1180,18 +1304,21 @@
                 </div>
             </div>
 
-            <!-- 4-Tab Fortran Scientific Analysis & Lab Deck -->
+            <!-- 7-Tab Fortran Scientific Analysis & Lab Deck -->
             <div class="panel-section">
                 <div class="section-header">
                     <span class="section-title">🔬 Fortran Scientific Lab Deck</span>
-                    <span class="section-badge">4 Modules</span>
+                    <span class="section-badge">7 Modules</span>
                 </div>
 
                 <div class="lab-tabs" id="labTabs">
                     <button class="lab-tab-btn active" data-pane="paneSonde">🎈 Sonde</button>
+                    <button class="lab-tab-btn" data-pane="paneSkewT">📈 Skew-T</button>
+                    <button class="lab-tab-btn" data-pane="paneSpectrum">🌊 Spectrum</button>
+                    <button class="lab-tab-btn" data-pane="paneStations">📡 METAR</button>
                     <button class="lab-tab-btn" data-pane="paneCross">🏔️ Cross-Sec</button>
                     <button class="lab-tab-btn" data-pane="paneFlight">✈️ Flight/RK4</button>
-                    <button class="lab-tab-btn" data-pane="paneEnsemble">🧬 Ensemble</button>
+                    <button class="lab-tab-btn" data-pane="paneEnsemble" style="grid-column: span 2;">🧬 Ensemble &amp; Diff Lab</button>
                 </div>
 
                 <!-- PANE 1: Weather Sonde & 24h Numerical Forecast -->
@@ -1340,11 +1467,123 @@
                     </div>
                 </div>
 
+                <!-- PANE 5: Upper-Air Skew-T Log-P Sounding & Wind Shear Hodograph -->
+                <div id="paneSkewT" class="lab-pane">
+                    <div class="sonde-header">
+                        <div>
+                            <div class="sonde-coords" id="skewtTitle">Upper-Air Radiosonde (50, 40)</div>
+                            <div class="sonde-biome">1000–100 hPa Skew-T Log-P &amp; Wind Hodograph</div>
+                        </div>
+                        <button id="refreshSkewtBtn" class="btn-sm">↻ Sounding</button>
+                    </div>
+
+                    <div class="chart-card" style="margin-bottom: 10px;">
+                        <div class="label-flex" style="margin-bottom: 4px;">
+                            <span>Skew-T Log-P (Red: Env T • Green: Dew • Amber: Parcel) + Hodograph</span>
+                        </div>
+                        <canvas id="skewtCanvas" class="chart-canvas" width="310" height="175" style="height: 175px;"></canvas>
+                    </div>
+
+                    <div class="sonde-table">
+                        <div class="sonde-cell"><span>LCL / LFC</span><strong id="skLcl">1.2 / 1.9 km</strong></div>
+                        <div class="sonde-cell"><span>Equil Level (EL)</span><strong id="skEl">11.4 km</strong></div>
+                        <div class="sonde-cell"><span>Lifted Index (LI)</span><strong id="skLi">-2.4°C</strong></div>
+                        <div class="sonde-cell"><span>K-Index / TT</span><strong id="skKidx">28.5 / 46.2</strong></div>
+                        <div class="sonde-cell"><span>0–6km Shear</span><strong id="skShear">26.4 kts</strong></div>
+                        <div class="sonde-cell"><span>SRH / STP</span><strong id="skSrh">145 m²/s² • 1.2</strong></div>
+                    </div>
+                </div>
+
+                <!-- PANE 6: Spectral Fourier Harmonics (k=1..12) & Radiative Energy Budget -->
+                <div id="paneSpectrum" class="lab-pane">
+                    <div class="sonde-header">
+                        <div>
+                            <div class="sonde-coords" id="specDomLabel">Dominant Rossby Wave: k = 4</div>
+                            <div class="sonde-biome">Fortran Zonal DFT &amp; Stefan-Boltzmann Radiation</div>
+                        </div>
+                        <button id="refreshSpecBtn" class="btn-sm">↻ DFT</button>
+                    </div>
+
+                    <div class="chart-card" style="margin-bottom: 10px;">
+                        <div class="label-flex" style="margin-bottom: 4px;">
+                            <span>Zonal Wavenumber Power Spectrum (k = 1..12)</span>
+                            <span style="color: var(--accent); font-family: var(--font-mono); font-size: 0.68rem;">KE &amp; TEMP AMP</span>
+                        </div>
+                        <canvas id="spectrumCanvas" class="chart-canvas" width="310" height="130" style="height: 130px;"></canvas>
+                    </div>
+
+                    <div class="sonde-table">
+                        <div class="sonde-cell"><span>SW Incoming</span><strong id="radSwIn">340.2 W/m²</strong></div>
+                        <div class="sonde-cell"><span>SW Reflected</span><strong id="radSwRefl">102.4 W/m²</strong></div>
+                        <div class="sonde-cell"><span>OLR Outgoing</span><strong id="radOlr">236.8 W/m²</strong></div>
+                        <div class="sonde-cell"><span>Net TOA ΔF</span><strong id="radNet" style="color: var(--emerald);">+1.00 W/m²</strong></div>
+                        <div class="sonde-cell"><span>Zonal / Eddy KE</span><strong id="specKe">0.24 / 0.15</strong></div>
+                        <div class="sonde-cell"><span>Omega Block Idx</span><strong id="specBlock">14.2%</strong></div>
+                    </div>
+                </div>
+
+                <!-- PANE 7: Global Synoptic WMO Stations & Live Aviation METAR Network -->
+                <div id="paneStations" class="lab-pane">
+                    <div class="sonde-header">
+                        <div>
+                            <div class="sonde-coords">WMO / ICAO Synoptic Network</div>
+                            <div class="sonde-biome">Click Any Station to Deploy Radiosonde &amp; Skew-T</div>
+                        </div>
+                        <button id="refreshStationsBtn" class="btn-sm">↻ METAR</button>
+                    </div>
+
+                    <div id="metarList" class="metar-list"></div>
+                </div>
+
             </div>
 
         </aside>
 
     </main>
+
+    <!-- Fortran 2018 Mathematical Physics & Architecture Modal -->
+    <div id="docsModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="docsModalTitle">
+        <div class="modal-card">
+            <div class="section-header" style="margin-bottom: 8px;">
+                <span id="docsModalTitle" class="section-title" style="font-size: 0.92rem;">📖 Fortran 2018 Multi-Physics NWP Engine — Mathematical &amp; Systems Reference</span>
+                <button id="closeDocsBtn" class="btn-sm">✕ Close</button>
+            </div>
+            <p style="font-size: 0.78rem; color: var(--text-secondary); line-height: 1.5;">
+                All atmospheric dynamics, baroclinic thermodynamics, hydrology, upper-air radiosonde soundings, Runge-Kutta Lagrangian trajectories, Fourier spectral transforms, and JSON telemetry serialization run natively in compiled <strong>Modern Fortran (Fortran 2008/2018)</strong> via <code>iso_c_binding</code> in <code>src/sim.f90</code>.
+            </p>
+            <div class="modal-grid">
+                <div class="doc-box">
+                    <h4>1. Shallow-Water &amp; Baroclinic Momentum</h4>
+                    Coupled continuity and momentum conservation over variable planetary topography $z(x,y)$ with baroclinic thermal wind pressure gradients and Semi-Implicit Crank-Nicolson Coriolis rotation:
+                    <div class="doc-eq">∂h/∂t + ∇·(h u) = -γ_relax (h - h₀)<br>∂u/∂t + (u·∇)u = -g∇(h + α_z z) + β_T ∇T + f(y)(v, -u) + ν∇²u</div>
+                </div>
+                <div class="doc-box">
+                    <h4>2. Thermodynamics, Clausius-Clapeyron &amp; Cryosphere</h4>
+                    Diurnal and seasonal solar insolation $S(\phi,\lambda,\delta_\odot)$, Stefan-Boltzmann radiative cooling modulated by $\text{CO}_2$ optical depth, Foehn adiabatic compression, and exponential saturation vapor pressure:
+                    <div class="doc-eq">q_sat(T) = q₀ exp(0.042 T)<br>P_rain = H(q - q_sat) · κ_c (q - q_sat) + κ_oro max(0, u·∇z)</div>
+                </div>
+                <div class="doc-box">
+                    <h4>3. Upper-Air Skew-T Log-P &amp; Wind Shear Hodograph</h4>
+                    <code>sim_sounding_json</code> integrates 10 standard isobaric levels ($1000\dots 100\text{ hPa}$), lifting a surface air parcel dry-adiabatically ($\Gamma_d = 9.8\text{ K/km}$) to LCL and moist-adiabatically ($\Gamma_m$) to EL, computing LI, K-Index, SRH, and STP:
+                    <div class="doc-eq">z(p) = z_sfc + H_s ln(1000 / p)<br>SRH₀₋₃ = ∫ (V - C) × (∂V/∂z) dz</div>
+                </div>
+                <div class="doc-box">
+                    <h4>4. Spectral Zonal DFT &amp; Planetary Energy Budget</h4>
+                    <code>sim_spectrum_json</code> performs a Discrete Fourier Transform across zonal wavenumbers $k=1\dots 12$ along the mid-latitude storm track and evaluates Top-of-Atmosphere (TOA) radiative balance:
+                    <div class="doc-eq">F̂(k) = (1/N_x) ∑ f(x_i) exp(-2πi k x_i / N_x)<br>ΔF_TOA = S₀(1 - α_p) - ε(CO₂) σ T_K⁴</div>
+                </div>
+                <div class="doc-box">
+                    <h4>5. 4th-Order Runge-Kutta (RK4) Lagrangian Solver</h4>
+                    <code>sim_trajectory_json</code> integrates multi-altitude air parcel trajectories ($1000, 700, 300\text{ hPa}$) using bilinear spatial interpolation and 4-stage Runge-Kutta time integration, plus wind-optimal aviation routing:
+                    <div class="doc-eq">x_{n+1} = x_n + (Δt/6)(k₁ + 2k₂ + 2k₃ + k₄)</div>
+                </div>
+                <div class="doc-box">
+                    <h4>6. C11 Posix Thread Pool ↔ Fortran ISO_C_BINDING</h4>
+                    Zero-dependency C11 HTTP server (<code>api/server.c</code>) with mutex-synchronized Fortran grid state, bounded concurrency, strict query validation, CSRF protection (<code>Sec-Fetch-Site</code>), and PIE/RELRO binary hardening.
+                </div>
+            </div>
+        </div>
+    </div>
 
     <!-- Mobile Bottom Navigation -->
     <nav class="mobile-tabs" aria-label="Mobile Workspace Navigation">
@@ -1384,6 +1623,14 @@
         const chkTrackers = document.getElementById('chkTrackers');
         const chkSmooth = document.getElementById('chkSmooth');
         const chkGrid = document.getElementById('chkGrid');
+        const chkStations = document.getElementById('chkStations');
+        const chkSpinGlobe = document.getElementById('chkSpinGlobe');
+        const projToggleBtn = document.getElementById('projToggleBtn');
+
+        const skewtCanvas = document.getElementById('skewtCanvas');
+        const skewtCtx = skewtCanvas.getContext('2d');
+        const spectrumCanvas = document.getElementById('spectrumCanvas');
+        const specCtx = spectrumCanvas.getContext('2d');
 
         const modeBrushBtn = document.getElementById('modeBrushBtn');
         const modeProbeBtn = document.getElementById('modeProbeBtn');
@@ -1431,6 +1678,9 @@
         let latestData = null;
         let latestProbe = null;
         let latestTrajectory = null;
+        let latestStations = [];
+        let globeMode = false;
+        let globeLonCenter = 0.0; // Radians
         let probePos = { x: 50, y: 40 };
         let flightOrigin = { x: 18, y: 42 };
         let flightDest = { x: 82, y: 36 };
@@ -1443,6 +1693,28 @@
         offCanvas.height = 100;
         const offCtx = offCanvas.getContext('2d');
         const gridImageData = offCtx.createImageData(100, 100);
+        const globeImageData = baseCtx.createImageData(300, 300);
+
+        function projectGridToOverlay(gx, gy, W, H) {
+            if (!globeMode) {
+                return { x: (gx + 0.5) * (W / 100), y: (gy + 0.5) * (H / 100), visible: true };
+            }
+            const lat = ((50.0 - (gy + 0.5)) / 50.0) * (Math.PI * 0.5);
+            const lon = (((gx + 0.5) - 50.0) / 50.0) * Math.PI - globeLonCenter;
+            const cosLat = Math.cos(lat);
+            const sinLat = Math.sin(lat);
+            const cosLon = Math.cos(lon);
+            const sinLon = Math.sin(lon);
+            if (cosLat * cosLon < -0.02) {
+                return { x: 0, y: 0, visible: false };
+            }
+            const R = W * 0.453;
+            return {
+                x: W * 0.5 + R * cosLat * sinLon,
+                y: H * 0.5 - R * sinLat,
+                visible: true
+            };
+        }
 
         // 220 Animated Wind Streamline Particles
         const NUM_PARTICLES = 220;
@@ -1660,10 +1932,53 @@
             }
 
             offCtx.putImageData(gridImageData, 0, 0);
-            baseCtx.imageSmoothingEnabled = chkSmooth.checked;
-            baseCtx.imageSmoothingQuality = 'high';
             baseCtx.clearRect(0, 0, baseCanvas.width, baseCanvas.height);
-            baseCtx.drawImage(offCanvas, 0, 0, baseCanvas.width, baseCanvas.height);
+
+            if (!globeMode) {
+                baseCtx.imageSmoothingEnabled = chkSmooth.checked;
+                baseCtx.imageSmoothingQuality = 'high';
+                baseCtx.drawImage(offCanvas, 0, 0, baseCanvas.width, baseCanvas.height);
+            } else {
+                // 3D Orthographic Planetary Globe Raycaster with Atmospheric Limb Glow
+                const GW = 300, GH = 300, R = 136, cx = 150, cy = 150;
+                const gpix = globeImageData.data;
+                for (let py = 0; py < GH; py++) {
+                    const ny_s = (cy - py) / R;
+                    for (let px = 0; px < GW; px++) {
+                        const nx_s = (px - cx) / R;
+                        const r2 = nx_s * nx_s + ny_s * ny_s;
+                        const pIdx = (py * GW + px) * 4;
+                        if (r2 > 1.0) {
+                            // Outer atmospheric halo glow in deep space
+                            const dist = Math.sqrt(r2);
+                            const halo = Math.max(0, 1.0 - (dist - 1.0) * 11.0);
+                            gpix[pIdx]     = Math.round(5 + 32 * halo);
+                            gpix[pIdx + 1] = Math.round(8 + 115 * halo);
+                            gpix[pIdx + 2] = Math.round(18 + 210 * halo);
+                            gpix[pIdx + 3] = 255;
+                        } else {
+                            const nz_s = Math.sqrt(1.0 - r2);
+                            const lat = Math.asin(Math.max(-1, Math.min(1, ny_s)));
+                            let lon = Math.atan2(nx_s, nz_s) + globeLonCenter;
+                            while (lon > Math.PI) lon -= 2 * Math.PI;
+                            while (lon < -Math.PI) lon += 2 * Math.PI;
+
+                            const gi = Math.max(0, Math.min(nx - 1, Math.floor(((lon + Math.PI) / (2 * Math.PI)) * nx)));
+                            const gj = Math.max(0, Math.min(ny - 1, Math.floor(((Math.PI * 0.5 - lat) / Math.PI) * ny)));
+                            const sIdx = (gj * nx + gi) * 4;
+
+                            // 3D directional sunlight + limb darkening
+                            const light = Math.max(0.28, Math.min(1.18, 0.35 + 0.65 * nz_s + 0.22 * nx_s + 0.15 * ny_s));
+                            const limb = (1.0 - nz_s) * (1.0 - nz_s);
+                            gpix[pIdx]     = Math.min(255, Math.round(pixels[sIdx] * light + 25 * limb));
+                            gpix[pIdx + 1] = Math.min(255, Math.round(pixels[sIdx + 1] * light + 85 * limb));
+                            gpix[pIdx + 2] = Math.min(255, Math.round(pixels[sIdx + 2] * light + 165 * limb));
+                            gpix[pIdx + 3] = 255;
+                        }
+                    }
+                }
+                baseCtx.putImageData(globeImageData, 0, 0);
+            }
         }
 
         // --- 60 FPS Overlay Renderer (Particles, Isobars, Vectors, Storm Reticle, Sonde Pin) ---
@@ -1677,13 +1992,28 @@
                 return;
             }
 
+            if (globeMode && chkSpinGlobe.checked) {
+                globeLonCenter = (globeLonCenter + 0.008) % (Math.PI * 2);
+                renderBaseLayer(latestData);
+            }
+
             const nx = latestData.nx || 100;
             const ny = latestData.ny || 100;
             const scaleX = W / nx;
             const scaleY = H / ny;
 
+            if (globeMode) {
+                // Draw 3D Globe Outer Ring & Graticule
+                const R = W * 0.453;
+                overCtx.strokeStyle = 'rgba(56, 189, 248, 0.45)';
+                overCtx.lineWidth = 1.8;
+                overCtx.beginPath();
+                overCtx.arc(W * 0.5, H * 0.5, R, 0, Math.PI * 2);
+                overCtx.stroke();
+            }
+
             // 1. Lat/Lon Grid & Coastline Contours
-            if (chkGrid.checked) {
+            if (chkGrid.checked && !globeMode) {
                 overCtx.strokeStyle = 'rgba(148, 163, 184, 0.14)';
                 overCtx.lineWidth = 1;
                 overCtx.beginPath();
@@ -1721,7 +2051,7 @@
             }
 
             // 2. Pressure Isobars (985, 1000, 1013, 1025 hPa threshold contours)
-            if (chkIsobars.checked) {
+            if (chkIsobars.checked && !globeMode) {
                 const levels = [0.72, 0.88, 1.00, 1.14, 1.28];
                 overCtx.fillStyle = 'rgba(226, 232, 240, 0.35)';
                 for (let l = 0; l < levels.length; l++) {
@@ -1766,8 +2096,12 @@
                         pt.py = pt.y;
                         pt.age = 0;
                     } else {
-                        overCtx.moveTo(pt.px * scaleX, pt.py * scaleY);
-                        overCtx.lineTo(pt.x * scaleX, pt.y * scaleY);
+                        const p0 = projectGridToOverlay(pt.px, pt.py, W, H);
+                        const p1 = projectGridToOverlay(pt.x, pt.y, W, H);
+                        if (p0.visible && p1.visible) {
+                            overCtx.moveTo(p0.x, p0.y);
+                            overCtx.lineTo(p1.x, p1.y);
+                        }
                     }
                 }
                 overCtx.stroke();
@@ -1803,44 +2137,68 @@
 
             // 5. Storm Eye (Low Pressure L) & Heat Max (H) Trackers from Fortran Telemetry
             if (chkTrackers.checked && latestData.meta) {
-                const sx = (latestData.meta.storm_x + 0.5) * scaleX;
-                const sy = (latestData.meta.storm_y + 0.5) * scaleY;
+                const stPt = projectGridToOverlay(latestData.meta.storm_x, latestData.meta.storm_y, W, H);
+                if (stPt.visible) {
+                    overCtx.strokeStyle = '#fb7185';
+                    overCtx.lineWidth = 2;
+                    overCtx.beginPath();
+                    overCtx.arc(stPt.x, stPt.y, 12, 0, Math.PI * 2);
+                    overCtx.stroke();
 
-                overCtx.strokeStyle = '#fb7185';
-                overCtx.lineWidth = 2;
-                overCtx.beginPath();
-                overCtx.arc(sx, sy, 12, 0, Math.PI * 2);
-                overCtx.stroke();
+                    overCtx.fillStyle = '#fb7185';
+                    overCtx.font = 'bold 12px monospace';
+                    overCtx.textAlign = 'center';
+                    overCtx.textBaseline = 'middle';
+                    overCtx.fillText('L', stPt.x, stPt.y);
+                }
 
-                overCtx.fillStyle = '#fb7185';
-                overCtx.font = 'bold 12px monospace';
-                overCtx.textAlign = 'center';
+                const htPt = projectGridToOverlay(latestData.meta.heat_x, latestData.meta.heat_y, W, H);
+                if (htPt.visible) {
+                    overCtx.strokeStyle = '#fbbf24';
+                    overCtx.beginPath();
+                    overCtx.arc(htPt.x, htPt.y, 10, 0, Math.PI * 2);
+                    overCtx.stroke();
+                    overCtx.fillStyle = '#fbbf24';
+                    overCtx.fillText('H', htPt.x, htPt.y);
+                }
+            }
+
+            // 5b. WMO / ICAO Synoptic Weather Stations Overlay
+            if (chkStations.checked && latestStations.length > 0) {
+                overCtx.font = 'bold 10px monospace';
+                overCtx.textAlign = 'left';
                 overCtx.textBaseline = 'middle';
-                overCtx.fillText('L', sx, sy);
-
-                const hx = (latestData.meta.heat_x + 0.5) * scaleX;
-                const hy = (latestData.meta.heat_y + 0.5) * scaleY;
-                overCtx.strokeStyle = '#fbbf24';
-                overCtx.beginPath();
-                overCtx.arc(hx, hy, 10, 0, Math.PI * 2);
-                overCtx.stroke();
-                overCtx.fillStyle = '#fbbf24';
-                overCtx.fillText('H', hx, hy);
+                for (let s = 0; s < latestStations.length; s++) {
+                    const st = latestStations[s];
+                    const p = projectGridToOverlay(st.x, st.y, W, H);
+                    if (!p.visible) continue;
+                    overCtx.fillStyle = '#10b981';
+                    overCtx.beginPath();
+                    overCtx.arc(p.x, p.y, 4, 0, Math.PI * 2);
+                    overCtx.fill();
+                    overCtx.fillStyle = 'rgba(15, 23, 42, 0.78)';
+                    overCtx.fillRect(p.x + 6, p.y - 7, 34, 14);
+                    overCtx.fillStyle = '#e2e8f0';
+                    overCtx.fillText(st.icao, p.x + 8, p.y);
+                }
             }
 
             // 6. Active Sonde Probe Marker
             if (probePos) {
-                const px = (probePos.x + 0.5) * scaleX;
-                const py = (probePos.y + 0.5) * scaleY;
-                overCtx.strokeStyle = '#38bdf8';
-                overCtx.lineWidth = 2;
-                overCtx.beginPath();
-                overCtx.arc(px, py, 8, 0, Math.PI * 2);
-                overCtx.moveTo(px - 13, py);
-                overCtx.lineTo(px + 13, py);
-                overCtx.moveTo(px, py - 13);
-                overCtx.lineTo(px, py + 13);
-                overCtx.stroke();
+                const prPt = projectGridToOverlay(probePos.x, probePos.y, W, H);
+                if (prPt.visible) {
+                    const px = prPt.x;
+                    const py = prPt.y;
+                    overCtx.strokeStyle = '#38bdf8';
+                    overCtx.lineWidth = 2;
+                    overCtx.beginPath();
+                    overCtx.arc(px, py, 8, 0, Math.PI * 2);
+                    overCtx.moveTo(px - 13, py);
+                    overCtx.lineTo(px + 13, py);
+                    overCtx.moveTo(px, py - 13);
+                    overCtx.lineTo(px, py + 13);
+                    overCtx.stroke();
+                }
             }
 
             // 6b. RK4 Lagrangian Trajectories & Wind-Optimal Aviation Route
@@ -1851,12 +2209,19 @@
                     overCtx.lineWidth = dashed ? 2.4 : 2.0;
                     if (dashed) overCtx.setLineDash([6, 4]);
                     overCtx.beginPath();
+                    let penDown = false;
                     for (let k = 0; k < ptsX.length; k++) {
-                        const x = (ptsX[k] + 0.5) * scaleX;
-                        const y = (ptsY[k] + 0.5) * scaleY;
-                        if (k === 0) overCtx.moveTo(x, y);
-                        else if (Math.abs(ptsX[k] - ptsX[k - 1]) < 40) overCtx.lineTo(x, y);
-                        else overCtx.moveTo(x, y);
+                        const pt = projectGridToOverlay(ptsX[k], ptsY[k], W, H);
+                        if (!pt.visible) {
+                            penDown = false;
+                            continue;
+                        }
+                        if (!penDown || (k > 0 && Math.abs(ptsX[k] - ptsX[k - 1]) >= 40)) {
+                            overCtx.moveTo(pt.x, pt.y);
+                            penDown = true;
+                        } else {
+                            overCtx.lineTo(pt.x, pt.y);
+                        }
                     }
                     overCtx.stroke();
                     overCtx.setLineDash([]);
@@ -2105,8 +2470,26 @@
 
         function getCanvasGridCoords(clientX, clientY) {
             const rect = overlayCanvas.getBoundingClientRect();
-            const gx = Math.max(0, Math.min(99, Math.floor(((clientX - rect.left) / rect.width) * 100)));
-            const gy = Math.max(0, Math.min(99, Math.floor(((clientY - rect.top) / rect.height) * 100)));
+            const relX = (clientX - rect.left) / rect.width;
+            const relY = (clientY - rect.top) / rect.height;
+            if (!globeMode) {
+                const gx = Math.max(0, Math.min(99, Math.floor(relX * 100)));
+                const gy = Math.max(0, Math.min(99, Math.floor(relY * 100)));
+                return { x: gx, y: gy };
+            }
+            const nx_s = (relX - 0.5) / 0.453;
+            const ny_s = (0.5 - relY) / 0.453;
+            const r2 = nx_s * nx_s + ny_s * ny_s;
+            const clampedR = r2 > 1.0 ? 1.0 / Math.sqrt(r2) : 1.0;
+            const sx = nx_s * clampedR;
+            const sy = ny_s * clampedR;
+            const sz = Math.sqrt(Math.max(0.0, 1.0 - sx * sx - sy * sy));
+            const lat = Math.asin(Math.max(-1, Math.min(1, sy)));
+            let lon = Math.atan2(sx, sz) + globeLonCenter;
+            while (lon > Math.PI) lon -= 2 * Math.PI;
+            while (lon < -Math.PI) lon += 2 * Math.PI;
+            const gx = Math.max(0, Math.min(99, Math.floor(((lon + Math.PI) / (2 * Math.PI)) * 100)));
+            const gy = Math.max(0, Math.min(99, Math.floor(((Math.PI * 0.5 - lat) / Math.PI) * 100)));
             return { x: gx, y: gy };
         }
 
@@ -2136,6 +2519,7 @@
         async function applyCanvasAction(gx, gy, forceSonde = false) {
             if (forceSonde || interactionMode === 'probe') {
                 await fetchProbe(gx, gy);
+                await fetchSounding(gx, gy);
                 await fetchCrossSection(gy);
                 return;
             }
@@ -2374,6 +2758,215 @@
             }
         }
 
+        // --- Fortran Upper-Air Skew-T Log-P Sounding & Wind Shear Hodograph ---
+        async function fetchSounding(x, y) {
+            try {
+                const res = await fetch(`/api/sounding?x=${x}&y=${y}`);
+                if (!res.ok) return;
+                const d = await res.json();
+                document.getElementById('skewtTitle').textContent = `Upper-Air Radiosonde (${d.x}, ${d.y})`;
+                document.getElementById('skLcl').textContent = `${d.lcl_km.toFixed(1)} / ${d.lfc_km.toFixed(1)} km`;
+                document.getElementById('skEl').textContent = `${d.el_km.toFixed(1)} km`;
+                document.getElementById('skLi').textContent = `${d.lifted_index >= 0 ? '+' : ''}${d.lifted_index.toFixed(1)}°C`;
+                document.getElementById('skKidx').textContent = `${d.k_index.toFixed(1)} / ${d.total_totals.toFixed(1)}`;
+                document.getElementById('skShear').textContent = `${d.bulk_shear_kts.toFixed(1)} kts`;
+                document.getElementById('skSrh').textContent = `${d.srh_m2s2.toFixed(0)} m²/s² • ${d.stp_index.toFixed(1)}`;
+                drawSkewT(d);
+            } catch (e) {
+                console.error('Sounding error:', e);
+            }
+        }
+
+        function drawSkewT(d) {
+            const W = skewtCanvas.width;
+            const H = skewtCanvas.height;
+            skewtCtx.clearRect(0, 0, W, H);
+            skewtCtx.fillStyle = '#070b14';
+            skewtCtx.fillRect(0, 0, W, H);
+
+            if (!d || !d.levels) return;
+            const lv = d.levels;
+            const pArr = lv.p_hpa || [];
+            const teArr = lv.t_env_c || [];
+            const tdArr = lv.t_dew_c || [];
+            const tpArr = lv.t_parcel_c || [];
+            const uArr = lv.u_kts || [];
+            const vArr = lv.v_kts || [];
+            const N = pArr.length;
+            if (!N) return;
+
+            const yOfP = (p) => {
+                const frac = Math.log(1000.0 / Math.max(100.0, p)) / Math.log(10.0);
+                return H - 14 - frac * (H - 26);
+            };
+            const xOfTP = (t, p) => {
+                const fracP = Math.log(1000.0 / Math.max(100.0, p)) / Math.log(10.0);
+                const skew = fracP * 58.0;
+                return 24 + ((t + 55.0) / 95.0) * (W - 115) + skew;
+            };
+
+            // Isobar grid lines (1000, 850, 700, 500, 300, 200, 100 hPa)
+            skewtCtx.strokeStyle = 'rgba(148, 163, 184, 0.14)';
+            skewtCtx.fillStyle = '#64748b';
+            skewtCtx.font = '8px monospace';
+            [1000, 850, 700, 500, 300, 200, 100].forEach(p => {
+                const y = yOfP(p);
+                skewtCtx.beginPath();
+                skewtCtx.moveTo(22, y);
+                skewtCtx.lineTo(W - 88, y);
+                skewtCtx.stroke();
+                skewtCtx.fillText(`${p}`, 2, y + 3);
+            });
+
+            // Skewed Isotherms (-40, -20, 0, +20, +40 C)
+            skewtCtx.strokeStyle = 'rgba(56, 189, 248, 0.12)';
+            [-40, -20, 0, 20, 40].forEach(t => {
+                skewtCtx.beginPath();
+                skewtCtx.moveTo(xOfTP(t, 1000), yOfP(1000));
+                skewtCtx.lineTo(xOfTP(t, 100), yOfP(100));
+                skewtCtx.stroke();
+            });
+
+            const plotSkewCurve = (arr, color, dashed = false) => {
+                skewtCtx.strokeStyle = color;
+                skewtCtx.lineWidth = 2.0;
+                if (dashed) skewtCtx.setLineDash([4, 3]);
+                skewtCtx.beginPath();
+                for (let k = 0; k < N; k++) {
+                    const x = xOfTP(arr[k], pArr[k]);
+                    const y = yOfP(pArr[k]);
+                    if (k === 0) skewtCtx.moveTo(x, y);
+                    else skewtCtx.lineTo(x, y);
+                }
+                skewtCtx.stroke();
+                skewtCtx.setLineDash([]);
+            };
+
+            // Dew point (emerald), Environmental T (rose), Parcel Ascent (amber dashed)
+            plotSkewCurve(tdArr, '#10b981', false);
+            plotSkewCurve(teArr, '#f43f5e', false);
+            plotSkewCurve(tpArr, '#f59e0b', true);
+
+            // Inset Wind Shear Hodograph on Right Side
+            const hCx = W - 44, hCy = 52, hR = 36;
+            skewtCtx.fillStyle = 'rgba(15, 23, 42, 0.92)';
+            skewtCtx.beginPath();
+            skewtCtx.arc(hCx, hCy, hR, 0, Math.PI * 2);
+            skewtCtx.fill();
+            skewtCtx.strokeStyle = 'rgba(148, 163, 184, 0.32)';
+            skewtCtx.lineWidth = 1;
+            skewtCtx.stroke();
+            skewtCtx.beginPath();
+            skewtCtx.arc(hCx, hCy, hR * 0.5, 0, Math.PI * 2);
+            skewtCtx.moveTo(hCx - hR, hCy); skewtCtx.lineTo(hCx + hR, hCy);
+            skewtCtx.moveTo(hCx, hCy - hR); skewtCtx.lineTo(hCx, hCy + hR);
+            skewtCtx.stroke();
+
+            skewtCtx.strokeStyle = '#38bdf8';
+            skewtCtx.lineWidth = 1.8;
+            skewtCtx.beginPath();
+            for (let k = 0; k < N; k++) {
+                const hx = hCx + Math.max(-hR, Math.min(hR, (uArr[k] / 65.0) * hR));
+                const hy = hCy - Math.max(-hR, Math.min(hR, (vArr[k] / 65.0) * hR));
+                if (k === 0) skewtCtx.moveTo(hx, hy);
+                else skewtCtx.lineTo(hx, hy);
+            }
+            skewtCtx.stroke();
+            skewtCtx.fillStyle = '#94a3b8';
+            skewtCtx.fillText('HODOGRAPH', hCx - 24, hCy + hR + 10);
+        }
+
+        // --- Fortran Spectral Fourier Harmonics & Planetary Radiative Budget ---
+        async function fetchSpectrum() {
+            try {
+                const res = await fetch('/api/spectrum');
+                if (!res.ok) return;
+                const d = await res.json();
+                document.getElementById('specDomLabel').textContent = `Dominant Rossby Wave: k = ${d.dominant_wavenumber}`;
+                document.getElementById('radSwIn').textContent = `${d.sw_incoming_wm2.toFixed(1)} W/m²`;
+                document.getElementById('radSwRefl').textContent = `${d.sw_reflected_wm2.toFixed(1)} W/m²`;
+                document.getElementById('radOlr').textContent = `${d.olr_outgoing_wm2.toFixed(1)} W/m²`;
+                const netSign = d.net_imbalance_wm2 >= 0 ? '+' : '';
+                const netEl = document.getElementById('radNet');
+                netEl.textContent = `${netSign}${d.net_imbalance_wm2.toFixed(2)} W/m²`;
+                netEl.style.color = d.net_imbalance_wm2 >= 0 ? 'var(--amber)' : 'var(--accent)';
+                document.getElementById('specKe').textContent = `${d.zonal_ke.toFixed(3)} / ${d.eddy_ke.toFixed(3)}`;
+                document.getElementById('specBlock').textContent = `${d.blocking_index.toFixed(1)}%`;
+                drawSpectrum(d);
+            } catch (e) {
+                console.error('Spectrum error:', e);
+            }
+        }
+
+        function drawSpectrum(d) {
+            const W = spectrumCanvas.width;
+            const H = spectrumCanvas.height;
+            specCtx.clearRect(0, 0, W, H);
+            if (!d || !d.wavenumbers) return;
+            const ke = d.wavenumbers.ke || [];
+            const ta = d.wavenumbers.temp_amp || [];
+            const n = ke.length;
+            if (!n) return;
+
+            const maxKe = Math.max(0.5, ...ke);
+            const maxTa = Math.max(1.0, ...ta);
+            const barW = (W - 28) / n;
+
+            for (let k = 0; k < n; k++) {
+                const x = 14 + k * barW;
+                const hKe = (ke[k] / maxKe) * (H - 30);
+                specCtx.fillStyle = (k + 1 === d.dominant_wavenumber) ? '#38bdf8' : 'rgba(56, 189, 248, 0.45)';
+                specCtx.fillRect(x + 2, H - 16 - hKe, barW - 5, hKe);
+
+                specCtx.fillStyle = '#94a3b8';
+                specCtx.font = '8px monospace';
+                specCtx.textAlign = 'center';
+                specCtx.fillText(`k${k + 1}`, x + barW * 0.5, H - 4);
+            }
+
+            // Temperature harmonic amplitude curve
+            specCtx.strokeStyle = '#f59e0b';
+            specCtx.lineWidth = 2;
+            specCtx.beginPath();
+            for (let k = 0; k < n; k++) {
+                const x = 14 + (k + 0.5) * barW;
+                const y = H - 18 - (ta[k] / maxTa) * (H - 34);
+                if (k === 0) specCtx.moveTo(x, y);
+                else specCtx.lineTo(x, y);
+            }
+            specCtx.stroke();
+        }
+
+        // --- Fortran Global Synoptic WMO Stations & Aviation METAR Generator ---
+        async function fetchStations() {
+            try {
+                const res = await fetch('/api/stations');
+                if (!res.ok) return;
+                const d = await res.json();
+                latestStations = d.stations || [];
+                const container = document.getElementById('metarList');
+                container.innerHTML = '';
+                latestStations.forEach(st => {
+                    const card = document.createElement('div');
+                    card.className = 'metar-card';
+                    card.innerHTML = `
+                        <div class="metar-top">
+                            <div><span class="metar-icao">${st.icao}</span> <strong>${st.name}</strong></div>
+                            <span style="font-family: var(--font-mono); color: var(--text-secondary);">${st.temp_c.toFixed(1)}°C • ${st.wind_kts}kt</span>
+                        </div>
+                        <div class="metar-raw">${st.metar}</div>
+                    `;
+                    card.addEventListener('click', async () => {
+                        await fetchProbe(st.x, st.y);
+                        await fetchSounding(st.x, st.y);
+                    });
+                    container.appendChild(card);
+                });
+            } catch (e) {
+                console.error('Stations error:', e);
+            }
+        }
+
         overlayCanvas.addEventListener('mousedown', (e) => {
             const pt = getCanvasGridCoords(e.clientX, e.clientY);
             if (e.shiftKey || e.button === 2) {
@@ -2496,9 +3089,31 @@
                 if (pane) pane.classList.add('active');
 
                 if (btn.dataset.pane === 'paneCross') fetchCrossSection(probePos.y);
+                else if (btn.dataset.pane === 'paneSkewT') fetchSounding(probePos.x, probePos.y);
+                else if (btn.dataset.pane === 'paneSpectrum') fetchSpectrum();
+                else if (btn.dataset.pane === 'paneStations') fetchStations();
                 else if (btn.dataset.pane === 'paneFlight') fetchTrajectory(flightOrigin.x, flightOrigin.y, flightDest.x, flightDest.y);
                 else if (btn.dataset.pane === 'paneEnsemble') fetchEnsemble();
             });
+        });
+
+        // 2D Map / 3D Planetary Globe Toggle
+        projToggleBtn.addEventListener('click', () => {
+            globeMode = !globeMode;
+            projToggleBtn.textContent = globeMode ? '🗺️ 2D Map' : '🌐 3D Globe';
+            if (latestData) renderBaseLayer(latestData);
+        });
+
+        // Fortran Physics & Architecture Docs Modal
+        const docsModal = document.getElementById('docsModal');
+        document.getElementById('docsModalBtn').addEventListener('click', () => {
+            docsModal.classList.add('open');
+        });
+        document.getElementById('closeDocsBtn').addEventListener('click', () => {
+            docsModal.classList.remove('open');
+        });
+        docsModal.addEventListener('click', (e) => {
+            if (e.target === docsModal) docsModal.classList.remove('open');
         });
 
         brushRadius.addEventListener('input', () => {
@@ -2542,6 +3157,15 @@
 
         document.getElementById('refreshSondeBtn').addEventListener('click', () => {
             fetchProbe(probePos.x, probePos.y);
+        });
+        document.getElementById('refreshSkewtBtn').addEventListener('click', () => {
+            fetchSounding(probePos.x, probePos.y);
+        });
+        document.getElementById('refreshSpecBtn').addEventListener('click', () => {
+            fetchSpectrum();
+        });
+        document.getElementById('refreshStationsBtn').addEventListener('click', () => {
+            fetchStations();
         });
         document.getElementById('refreshCrossBtn').addEventListener('click', () => {
             fetchCrossSection(probePos.y);
@@ -2623,7 +3247,10 @@
         // --- Initialize ---
         updateLegendUI();
         requestAnimationFrame(renderOverlayFrame);
-        fetchSimulationState(0).then(() => fetchProbe(50, 40));
+        fetchSimulationState(0).then(() => {
+            fetchProbe(50, 40);
+            fetchStations();
+        });
     })();
     </script>
 </body>

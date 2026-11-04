@@ -23,9 +23,13 @@ A high-performance 2D Numerical Weather Prediction (NWP) and planetary climate s
   - **Vertical Tropospheric Cross-Section & Zonal Mean (`/api/cross_section`):** 0–16 km vertical atmospheric slice computing Lifted Condensation Level (LCL) cloud base/top, $0^\circ\text{C}$ freezing isotherm, 300 hPa Jet Stream core via the thermal wind equation, tropopause altitude, and 10-band zonal mean profile.
   - **RK4 Lagrangian Trajectory & Aviation Route Optimizer (`/api/trajectory`):** 4th-order Runge-Kutta forward integration of 3 atmospheric tracers (1000 hPa Surface Drifter, 700 hPa Weather Balloon, 300 hPa Stratospheric Sonde) + wind-optimal flight route solver computing tailwinds, fuel/time savings, and turbulence EDR.
   - **5-Member Perturbed Physics Ensemble & Climate Checkpoint Lab (`/api/ensemble`, `/api/snapshot`):** Evaluates hemispheric energy balance (NH vs SH), Hadley/Ferrel/Polar cells, baroclinic Rossby index, 5-member ensemble spread, and 4 in-memory Fortran state slots with spatial anomaly attribution (`ΔT`, `RMS`, `ΔP`, `ΔIce`).
+  - **Upper-Air Skew-T Log-P Sounding & Wind Shear Hodograph (`/api/sounding`):** Integrates 10 standard isobaric levels (`1000..100 hPa`), lifted parcel trajectory, Ekman + thermal wind hodograph vectors, and severe weather indices (`LCL`, `LFC`, `EL`, `Lifted Index`, `K-Index`, `Total Totals`, `0-6km Bulk Shear`, `SRH`, `STP`).
+  - **Spectral Zonal Fourier Harmonics & Radiative Energy Budget (`/api/spectrum`):** Computes Discrete Fourier Transform (DFT) power spectra across zonal wavenumbers $k=1\dots 12$, Lorenz Zonal vs Eddy Kinetic Energy (`KZ` vs `KE`), Omega Blocking Index, and Stefan-Boltzmann Planetary Radiative Flux Balance ($\text{SW}_{\text{in}}$, $\text{SW}_{\text{refl}}$, $\text{OLR}_{\text{out}}$, $\Delta F_{\text{TOA}}$).
+  - **Global Synoptic WMO/ICAO Observing Network & METAR Generator (`/api/stations`):** Evaluates 8 global reference weather stations (`EFRO`, `KDEN`, `SBGL`, `ZBAA`, `RJTT`, `YSSY`, `NZSP`, `ENSB`) and generates live aviation METAR strings natively in Fortran.
 - **Responsive Workstation UI (`frontend/index.html`):**
   - Desktop 3-column scientific workstation + mobile-first touch navigation (`touchstart`/`touchmove` painting).
-  - 8 visualization modes + 60 FPS animated wind streamline particles, pressure isobars, velocity vectors, and live telemetry charts.
+  - Interactive **2D Equirectangular Map ↔ 3D Orthographic Planetary Globe Projection** with atmospheric limb glow, auto-spin, and direct 3D raycast painting/probing.
+  - 8 visualization modes + 60 FPS animated wind streamline particles, pressure isobars, velocity vectors, WMO station pins, and 7 scientific diagnostic tabs.
 
 ## Build & Test Instructions
 
@@ -44,10 +48,13 @@ make test
 | `GET /api/status` | Server health & Fortran global telemetry snapshot |
 | `GET /api/state` | Current 10-layer grid (`100x100`) + Fortran telemetry without advancing time |
 | `GET /api/simulate?steps=1..20` | Advance `N` physics sub-steps in Fortran and return updated state |
-| `GET /api/preset?id=1..6` | Initialize planetary scenario preset `1..6` in Fortran |
+| `GET /api/preset?id=1..8` | Initialize planetary scenario preset `1..8` in Fortran |
 | `GET /api/interact?x=..&y=..&btype=..&radius=..&val=..` | Apply interactive weather/terrain brush in Fortran |
-| `GET /api/params?solar=..&coriolis=..&co2=..&diffusion=..` | Update planetary forcing parameters in Fortran |
+| `GET /api/params?solar=..&coriolis=..&co2=..&diffusion=..` | Update planetary forcing & astronomical declination parameters in Fortran |
 | `GET /api/probe?x=..&y=..` | Run Fortran Weather Sonde & 24-hour numerical forecast at `(x, y)` |
+| `GET /api/sounding?x=..&y=..` | Compute 10-level Upper-Air Skew-T Log-P sounding, hodograph & severe indices in Fortran |
+| `GET /api/spectrum` | Compute Zonal Wavenumber DFT ($k=1\dots 12$), Lorenz KE & Stefan-Boltzmann radiative budget in Fortran |
+| `GET /api/stations` | Generate live WMO/ICAO synoptic station telemetry & aviation METAR reports in Fortran |
 | `GET /api/cross_section?y=..` | Compute 0–16 km vertical tropospheric slice & 10-band zonal mean in Fortran |
 | `GET /api/trajectory?x1=..&y1=..&x2=..&y2=..` | Integrate RK4 Lagrangian trajectories & wind-optimal aviation route in Fortran |
 | `GET /api/ensemble` | Run 5-member perturbed physics ensemble & circulation cell diagnostics in Fortran |
