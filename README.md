@@ -26,10 +26,13 @@ A high-performance 2D Numerical Weather Prediction (NWP) and planetary climate s
   - **Upper-Air Skew-T Log-P Sounding & Wind Shear Hodograph (`/api/sounding`):** Integrates 10 standard isobaric levels (`1000..100 hPa`), lifted parcel trajectory, Ekman + thermal wind hodograph vectors, and severe weather indices (`LCL`, `LFC`, `EL`, `Lifted Index`, `K-Index`, `Total Totals`, `0-6km Bulk Shear`, `SRH`, `STP`).
   - **Spectral Zonal Fourier Harmonics & Radiative Energy Budget (`/api/spectrum`):** Computes Discrete Fourier Transform (DFT) power spectra across zonal wavenumbers $k=1\dots 12$, Lorenz Zonal vs Eddy Kinetic Energy (`KZ` vs `KE`), Omega Blocking Index, and Stefan-Boltzmann Planetary Radiative Flux Balance ($\text{SW}_{\text{in}}$, $\text{SW}_{\text{refl}}$, $\text{OLR}_{\text{out}}$, $\Delta F_{\text{TOA}}$).
   - **Global Synoptic WMO/ICAO Observing Network & METAR Generator (`/api/stations`):** Evaluates 8 global reference weather stations (`EFRO`, `KDEN`, `SBGL`, `ZBAA`, `RJTT`, `YSSY`, `NZSP`, `ENSB`) and generates live aviation METAR strings natively in Fortran.
+  - **Synoptic Frontogenesis, QG-Omega & Ertel Potential Vorticity (`/api/dynamics`):** Evaluates Petterssen 2D Kinematic Frontogenesis ($F_{2D}$), Quasi-Geostrophic vertical velocity ($\omega$ in $\text{hPa/hr}$), Ertel Potential Vorticity ($\text{PVU}$), Lorenz Available Potential Energy ($APE \to KE$), planetary angular momentum, and extracts live Cold Front, Warm Front, and Squall Line coordinates.
+  - **Renewable Energy & Clean Power Grid Optimizer (`/api/renewables`):** Computes 100m hub-height wind speed via logarithmic boundary-layer shear, air density corrections, IEC Class-I 15 MW wind turbine yield (with $>25\text{ m/s}$ storm cut-out protection), Solar PV irradiance with cloud/ash/silicon-thermal derating, hydroelectric runoff potential, and locates optimal planetary wind/solar farm sites.
+  - **Coupled Ocean-Atmosphere ENSO Diagnostics & Geoengineering Suite (`/api/ocean`):** Computes Niño 3.4 SST Anomaly, Southern Oscillation Index (SOI), Ekman coastal/equatorial upwelling, Tropical Cyclone Heat Potential (TCHP), 10-sector $20^\circ\text{C}$ Thermocline Depth ($Z_{20}$), and executes 5 planetary geoengineering interventions in Fortran (SAI Sulfate Shield, Marine Cloud Brightening, Polar Ice Restoration, Carbon/Ash Scrubbing, La Niña Trade-Wind Surge).
 - **Responsive Workstation UI (`frontend/index.html`):**
   - Desktop 3-column scientific workstation + mobile-first touch navigation (`touchstart`/`touchmove` painting).
   - Interactive **2D Equirectangular Map ↔ 3D Orthographic Planetary Globe Projection** with atmospheric limb glow, auto-spin, and direct 3D raycast painting/probing.
-  - 8 visualization modes + 60 FPS animated wind streamline particles, pressure isobars, velocity vectors, WMO station pins, and 7 scientific diagnostic tabs.
+  - 8 visualization modes + 60 FPS animated wind streamline particles, pressure isobars, velocity vectors, synoptic fronts, WMO station pins, and 10 scientific diagnostic tabs.
 
 ## Build & Test Instructions
 
@@ -55,6 +58,9 @@ make test
 | `GET /api/sounding?x=..&y=..` | Compute 10-level Upper-Air Skew-T Log-P sounding, hodograph & severe indices in Fortran |
 | `GET /api/spectrum` | Compute Zonal Wavenumber DFT ($k=1\dots 12$), Lorenz KE & Stefan-Boltzmann radiative budget in Fortran |
 | `GET /api/stations` | Generate live WMO/ICAO synoptic station telemetry & aviation METAR reports in Fortran |
+| `GET /api/dynamics` | Compute Petterssen 2D Frontogenesis, QG-Omega, Ertel PV & synoptic front coordinates in Fortran |
+| `GET /api/renewables` | Compute 100m Wind Turbine, Solar PV & Hydroelectric grid yield and optimal farm sites in Fortran |
+| `GET /api/ocean?op=0..5` | Compute ENSO (Niño 3.4, SOI, Ekman upwelling, TCHP, $Z_{20}$ thermocline) & execute Geoengineering in Fortran |
 | `GET /api/cross_section?y=..` | Compute 0–16 km vertical tropospheric slice & 10-band zonal mean in Fortran |
 | `GET /api/trajectory?x1=..&y1=..&x2=..&y2=..` | Integrate RK4 Lagrangian trajectories & wind-optimal aviation route in Fortran |
 | `GET /api/ensemble` | Run 5-member perturbed physics ensemble & circulation cell diagnostics in Fortran |

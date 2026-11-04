@@ -338,7 +338,7 @@
 
         .lab-tabs {
             display: grid;
-            grid-template-columns: repeat(4, 1fr);
+            grid-template-columns: repeat(5, 1fr);
             gap: 4px;
             background: var(--bg-deep);
             padding: 4px;
@@ -1100,8 +1100,12 @@
                         <span>METAR Stations</span>
                     </label>
                     <label class="toggle-item">
+                        <input type="checkbox" id="chkFronts" checked>
+                        <span>Synoptic Fronts</span>
+                    </label>
+                    <label class="toggle-item" style="grid-column: span 2;">
                         <input type="checkbox" id="chkSpinGlobe">
-                        <span>Auto-Spin 3D</span>
+                        <span>🌐 Auto-Spin 3D Planetary Globe</span>
                     </label>
                 </div>
             </div>
@@ -1304,11 +1308,11 @@
                 </div>
             </div>
 
-            <!-- 7-Tab Fortran Scientific Analysis & Lab Deck -->
+            <!-- 10-Tab Fortran Scientific Analysis & Lab Deck -->
             <div class="panel-section">
                 <div class="section-header">
                     <span class="section-title">🔬 Fortran Scientific Lab Deck</span>
-                    <span class="section-badge">7 Modules</span>
+                    <span class="section-badge">10 Modules</span>
                 </div>
 
                 <div class="lab-tabs" id="labTabs">
@@ -1316,9 +1320,12 @@
                     <button class="lab-tab-btn" data-pane="paneSkewT">📈 Skew-T</button>
                     <button class="lab-tab-btn" data-pane="paneSpectrum">🌊 Spectrum</button>
                     <button class="lab-tab-btn" data-pane="paneStations">📡 METAR</button>
-                    <button class="lab-tab-btn" data-pane="paneCross">🏔️ Cross-Sec</button>
-                    <button class="lab-tab-btn" data-pane="paneFlight">✈️ Flight/RK4</button>
-                    <button class="lab-tab-btn" data-pane="paneEnsemble" style="grid-column: span 2;">🧬 Ensemble &amp; Diff Lab</button>
+                    <button class="lab-tab-btn" data-pane="paneCross">🏔️ Cross</button>
+                    <button class="lab-tab-btn" data-pane="paneFlight">✈️ Flight</button>
+                    <button class="lab-tab-btn" data-pane="paneEnsemble">🧬 Ens/Diff</button>
+                    <button class="lab-tab-btn" data-pane="paneDynamics">🌪️ Fronts</button>
+                    <button class="lab-tab-btn" data-pane="paneRenewables">⚡ Grid</button>
+                    <button class="lab-tab-btn" data-pane="paneOcean">🌊 ENSO</button>
                 </div>
 
                 <!-- PANE 1: Weather Sonde & 24h Numerical Forecast -->
@@ -1535,6 +1542,107 @@
                     <div id="metarList" class="metar-list"></div>
                 </div>
 
+                <!-- PANE 8: Petterssen Frontogenesis, QG-Omega & Ertel Potential Vorticity -->
+                <div id="paneDynamics" class="lab-pane">
+                    <div class="sonde-header">
+                        <div>
+                            <div class="sonde-coords">Synoptic Frontogenesis &amp; QG-Omega</div>
+                            <div class="sonde-biome">Petterssen 2D Fronts, Ertel PV &amp; Lorenz APE</div>
+                        </div>
+                        <button id="refreshDynBtn" class="btn-sm">↻ Scan</button>
+                    </div>
+
+                    <div class="sonde-table">
+                        <div class="sonde-cell"><span>Max Frontogen</span><strong id="dynFronto">1.42 K/100km</strong></div>
+                        <div class="sonde-cell"><span>QG-ω Updraft</span><strong id="dynOmegaUp" style="color: var(--accent);">-14.2 hPa/h</strong></div>
+                        <div class="sonde-cell"><span>QG-ω Subsidence</span><strong id="dynOmegaDn">+8.5 hPa/h</strong></div>
+                        <div class="sonde-cell"><span>Ertel PV (Mean/Max)</span><strong id="dynPv">1.8 / 6.4 PVU</strong></div>
+                        <div class="sonde-cell"><span>Lorenz APE</span><strong id="dynApe">48.2 J/kg</strong></div>
+                        <div class="sonde-cell"><span>APE→KE Conv</span><strong id="dynConv">+0.42 W/m²</strong></div>
+                        <div class="sonde-cell"><span>Angular Mom</span><strong id="dynAngMom">2.14 ΩR</strong></div>
+                        <div class="sonde-cell"><span>Active Fronts</span><strong id="dynFrontCnt">4C / 3W / 2S</strong></div>
+                    </div>
+
+                    <div class="risk-bar-wrap" style="font-size: 0.72rem; color: var(--text-secondary);">
+                        <div style="font-weight: 700; color: var(--text-primary); margin-bottom: 5px;">Synoptic Frontal Markers Plotted on Map/Globe:</div>
+                        <div style="display: flex; flex-direction: column; gap: 4px;">
+                            <div><span style="color: #38bdf8;">▲▲▲</span> <strong>Cold Fronts</strong> ($|\nabla T| > 0.85, -\mathbf{u}\cdot\nabla T < 0$)</div>
+                            <div><span style="color: #f43f5e;">●●●</span> <strong>Warm Fronts</strong> ($|\nabla T| > 0.80, -\mathbf{u}\cdot\nabla T > 0$)</div>
+                            <div><span style="color: #f59e0b;">◈◈◈</span> <strong>QG-Omega Squall Updrafts</strong> ($\omega < -3.2\text{ hPa/hr}$)</div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- PANE 9: Renewable Energy (100m Wind Turbine & Solar PV) Grid Optimizer -->
+                <div id="paneRenewables" class="lab-pane">
+                    <div class="sonde-header">
+                        <div>
+                            <div class="sonde-coords">Clean Energy Grid Yield Optimizer</div>
+                            <div class="sonde-biome">IEC 15MW 100m Wind Turbines, Solar PV &amp; Hydro</div>
+                        </div>
+                        <button id="refreshRenBtn" class="btn-sm">↻ Audit</button>
+                    </div>
+
+                    <div class="sonde-table">
+                        <div class="sonde-cell"><span>Wind Output</span><strong id="renWindGw" style="color: var(--accent);">412.5 GW</strong></div>
+                        <div class="sonde-cell"><span>Solar PV Output</span><strong id="renSolarGw" style="color: var(--amber);">685.0 GW</strong></div>
+                        <div class="sonde-cell"><span>Hydro Runoff</span><strong id="renHydroGw" style="color: var(--emerald);">94.2 GW</strong></div>
+                        <div class="sonde-cell"><span>Wind Cap Factor</span><strong id="renWindCf">34.2%</strong></div>
+                        <div class="sonde-cell"><span>Solar Cap Factor</span><strong id="renSolarCf">28.6%</strong></div>
+                        <div class="sonde-cell"><span>Storm Cut-Outs</span><strong id="renCutouts">0 cells (&gt;25m/s)</strong></div>
+                    </div>
+
+                    <div class="slot-grid">
+                        <div class="slot-card">
+                            <div><strong>💨 Best Wind Farm Site</strong></div>
+                            <div id="renBestWind" style="font-family: var(--font-mono); color: var(--accent); margin: 3px 0;">(42, 28) • CF 94.0%</div>
+                            <button id="jumpWindSiteBtn" class="btn-sm" style="width: 100%;">📍 Probe Wind Site</button>
+                        </div>
+                        <div class="slot-card">
+                            <div><strong>☀️ Best Solar PV Site</strong></div>
+                            <div id="renBestSolar" style="font-family: var(--font-mono); color: var(--amber); margin: 3px 0;">(64, 48) • CF 84.5%</div>
+                            <button id="jumpSolarSiteBtn" class="btn-sm" style="width: 100%;">📍 Probe Solar Site</button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- PANE 10: Coupled Ocean-Atmosphere ENSO & Planetary Geoengineering Suite -->
+                <div id="paneOcean" class="lab-pane">
+                    <div class="sonde-header">
+                        <div>
+                            <div class="sonde-coords" id="ocnPhaseLabel">ENSO NEUTRAL</div>
+                            <div class="sonde-biome" id="ocnActionLabel">Coupled Equatorial Thermocline &amp; Upwelling</div>
+                        </div>
+                        <button id="refreshOcnBtn" class="btn-sm">↻ ENSO</button>
+                    </div>
+
+                    <div class="sonde-table">
+                        <div class="sonde-cell"><span>Niño 3.4 SST ΔT</span><strong id="ocnNino">+0.15°C</strong></div>
+                        <div class="sonde-cell"><span>SOI Pressure Idx</span><strong id="ocnSoi">+1.2</strong></div>
+                        <div class="sonde-cell"><span>Ekman Upwelling</span><strong id="ocnUpwell">1.85 m/day</strong></div>
+                        <div class="sonde-cell"><span>Max Cyclone TCHP</span><strong id="ocnTchp">64.2 kJ/cm²</strong></div>
+                    </div>
+
+                    <div class="chart-card" style="margin-bottom: 10px;">
+                        <div class="label-flex" style="margin-bottom: 4px;">
+                            <span>Equatorial 20°C Thermocline Depth Profile (West → East)</span>
+                            <span style="color: var(--accent); font-family: var(--font-mono); font-size: 0.68rem;">Z20 (m)</span>
+                        </div>
+                        <canvas id="thermoclineCanvas" class="chart-canvas" width="310" height="90" style="height: 90px;"></canvas>
+                    </div>
+
+                    <div class="section-header" style="margin-bottom: 6px;">
+                        <span class="section-title">🛠️ Fortran Planetary Geoengineering Interventions</span>
+                    </div>
+                    <div class="preset-grid">
+                        <button class="geo-btn" data-op="1">🛡️ SAI Sulfate Shield</button>
+                        <button class="geo-btn" data-op="2">☁️ Marine Cloud Bright</button>
+                        <button class="geo-btn" data-op="3">🧊 Polar Ice Restore</button>
+                        <button class="geo-btn" data-op="4">🌿 Carbon/Ash Scrub</button>
+                        <button class="geo-btn" data-op="5" style="grid-column: span 2;">💨 Trigger La Niña Trade-Wind Surge</button>
+                    </div>
+                </div>
+
             </div>
 
         </aside>
@@ -1624,6 +1732,7 @@
         const chkSmooth = document.getElementById('chkSmooth');
         const chkGrid = document.getElementById('chkGrid');
         const chkStations = document.getElementById('chkStations');
+        const chkFronts = document.getElementById('chkFronts');
         const chkSpinGlobe = document.getElementById('chkSpinGlobe');
         const projToggleBtn = document.getElementById('projToggleBtn');
 
@@ -1631,6 +1740,8 @@
         const skewtCtx = skewtCanvas.getContext('2d');
         const spectrumCanvas = document.getElementById('spectrumCanvas');
         const specCtx = spectrumCanvas.getContext('2d');
+        const thermoclineCanvas = document.getElementById('thermoclineCanvas');
+        const thermoCtx = thermoclineCanvas.getContext('2d');
 
         const modeBrushBtn = document.getElementById('modeBrushBtn');
         const modeProbeBtn = document.getElementById('modeProbeBtn');
@@ -1679,6 +1790,8 @@
         let latestProbe = null;
         let latestTrajectory = null;
         let latestStations = [];
+        let latestDynamics = null;
+        let latestRenewables = null;
         let globeMode = false;
         let globeLonCenter = 0.0; // Radians
         let probePos = { x: 50, y: 40 };
@@ -2181,6 +2294,24 @@
                     overCtx.fillStyle = '#e2e8f0';
                     overCtx.fillText(st.icao, p.x + 8, p.y);
                 }
+            }
+
+            // 5c. Synoptic Cold Fronts (Blue ▲), Warm Fronts (Red ●) & Squall Updrafts (Amber ◈)
+            if (chkFronts.checked && latestDynamics) {
+                overCtx.font = 'bold 11px monospace';
+                overCtx.textAlign = 'center';
+                overCtx.textBaseline = 'middle';
+                const drawFrontSet = (fx, fy, color, sym) => {
+                    if (!fx || !fy) return;
+                    overCtx.fillStyle = color;
+                    for (let k = 0; k < fx.length; k++) {
+                        const p = projectGridToOverlay(fx[k], fy[k], W, H);
+                        if (p.visible) overCtx.fillText(sym, p.x, p.y);
+                    }
+                };
+                if (latestDynamics.cold_fronts) drawFrontSet(latestDynamics.cold_fronts.x, latestDynamics.cold_fronts.y, '#38bdf8', '▲');
+                if (latestDynamics.warm_fronts) drawFrontSet(latestDynamics.warm_fronts.x, latestDynamics.warm_fronts.y, '#f43f5e', '●');
+                if (latestDynamics.squall_lines) drawFrontSet(latestDynamics.squall_lines.x, latestDynamics.squall_lines.y, '#f59e0b', '◈');
             }
 
             // 6. Active Sonde Probe Marker
@@ -2967,6 +3098,104 @@
             }
         }
 
+        // --- Fortran Synoptic Frontogenesis, QG-Omega & Ertel Potential Vorticity ---
+        async function fetchDynamics() {
+            try {
+                const res = await fetch('/api/dynamics');
+                if (!res.ok) return;
+                const d = await res.json();
+                latestDynamics = d;
+                document.getElementById('dynFronto').textContent = `${d.frontogenesis_max.toFixed(2)} K/100km`;
+                document.getElementById('dynOmegaUp').textContent = `${d.omega_updraft_hpa_hr.toFixed(1)} hPa/h`;
+                document.getElementById('dynOmegaDn').textContent = `+${d.omega_subsidence_hpa_hr.toFixed(1)} hPa/h`;
+                document.getElementById('dynPv').textContent = `${d.pv_mean_pvu.toFixed(1)} / ${d.pv_max_pvu.toFixed(1)} PVU`;
+                document.getElementById('dynApe').textContent = `${d.lorenz_ape.toFixed(1)} J/kg`;
+                const cSign = d.baroclinic_conv >= 0 ? '+' : '';
+                document.getElementById('dynConv').textContent = `${cSign}${d.baroclinic_conv.toFixed(2)} W/m²`;
+                document.getElementById('dynAngMom').textContent = `${d.angular_momentum.toFixed(2)} ΩR`;
+                document.getElementById('dynFrontCnt').textContent = `${d.cold_front_count}C / ${d.warm_front_count}W / ${d.squall_count}S`;
+            } catch (e) {
+                console.error('Dynamics error:', e);
+            }
+        }
+
+        // --- Fortran Renewable Energy & Clean Power Grid Yield Optimizer ---
+        async function fetchRenewables() {
+            try {
+                const res = await fetch('/api/renewables');
+                if (!res.ok) return;
+                const d = await res.json();
+                latestRenewables = d;
+                document.getElementById('renWindGw').textContent = `${d.wind_total_gw.toFixed(1)} GW`;
+                document.getElementById('renSolarGw').textContent = `${d.solar_total_gw.toFixed(1)} GW`;
+                document.getElementById('renHydroGw').textContent = `${d.hydro_total_gw.toFixed(1)} GW`;
+                document.getElementById('renWindCf').textContent = `${d.wind_capacity_factor_pct.toFixed(1)}%`;
+                document.getElementById('renSolarCf').textContent = `${d.solar_capacity_factor_pct.toFixed(1)}%`;
+                document.getElementById('renCutouts').textContent = `${d.storm_cutout_cells} cells (>25m/s)`;
+                if (d.optimal_wind_site) {
+                    document.getElementById('renBestWind').textContent = `(${d.optimal_wind_site.x}, ${d.optimal_wind_site.y}) • CF ${d.optimal_wind_site.cf_pct.toFixed(1)}%`;
+                }
+                if (d.optimal_solar_site) {
+                    document.getElementById('renBestSolar').textContent = `(${d.optimal_solar_site.x}, ${d.optimal_solar_site.y}) • CF ${d.optimal_solar_site.cf_pct.toFixed(1)}%`;
+                }
+            } catch (e) {
+                console.error('Renewables error:', e);
+            }
+        }
+
+        // --- Fortran Coupled Ocean-Atmosphere ENSO & Geoengineering Suite ---
+        async function fetchOcean(op = 0) {
+            try {
+                const res = await fetch(`/api/ocean?op=${op}`);
+                if (!res.ok) return;
+                const d = await res.json();
+                document.getElementById('ocnPhaseLabel').textContent = d.enso_phase;
+                document.getElementById('ocnActionLabel').textContent = op > 0 ? `Executed: ${d.geo_action}` : 'Coupled Equatorial Thermocline & Upwelling';
+                const nSign = d.nino34_anom_c >= 0 ? '+' : '';
+                document.getElementById('ocnNino').textContent = `${nSign}${d.nino34_anom_c.toFixed(2)}°C`;
+                const sSign = d.soi_index >= 0 ? '+' : '';
+                document.getElementById('ocnSoi').textContent = `${sSign}${d.soi_index.toFixed(1)}`;
+                document.getElementById('ocnUpwell').textContent = `${d.ekman_upwelling_mday.toFixed(2)} m/day`;
+                document.getElementById('ocnTchp').textContent = `${d.max_tchp_kjcm2.toFixed(1)} kJ/cm²`;
+                if (d.thermocline_z20_m) drawThermocline(d.thermocline_z20_m);
+                if (op > 0) {
+                    await fetchSimulationState(0);
+                }
+            } catch (e) {
+                console.error('Ocean error:', e);
+            }
+        }
+
+        function drawThermocline(z20) {
+            const W = thermoclineCanvas.width;
+            const H = thermoclineCanvas.height;
+            thermoCtx.clearRect(0, 0, W, H);
+            thermoCtx.fillStyle = '#06152d';
+            thermoCtx.fillRect(0, 0, W, H);
+            if (!z20 || !z20.length) return;
+
+            // Warm mixed layer polygon above Z20 depth (0..240m)
+            thermoCtx.fillStyle = 'rgba(245, 158, 11, 0.25)';
+            thermoCtx.strokeStyle = '#38bdf8';
+            thermoCtx.lineWidth = 2;
+            thermoCtx.beginPath();
+            thermoCtx.moveTo(12, 8);
+            for (let k = 0; k < z20.length; k++) {
+                const x = 12 + (k / (z20.length - 1)) * (W - 24);
+                const y = 8 + (Math.min(240, Math.max(20, z20[k])) / 240.0) * (H - 22);
+                thermoCtx.lineTo(x, y);
+            }
+            thermoCtx.lineTo(W - 12, 8);
+            thermoCtx.closePath();
+            thermoCtx.fill();
+            thermoCtx.stroke();
+
+            thermoCtx.fillStyle = '#94a3b8';
+            thermoCtx.font = '8px monospace';
+            thermoCtx.fillText('West Basin (Warm Pool)', 10, H - 4);
+            thermoCtx.fillText('East Upwelling', W - 78, H - 4);
+        }
+
         overlayCanvas.addEventListener('mousedown', (e) => {
             const pt = getCanvasGridCoords(e.clientX, e.clientY);
             if (e.shiftKey || e.button === 2) {
@@ -3094,6 +3323,9 @@
                 else if (btn.dataset.pane === 'paneStations') fetchStations();
                 else if (btn.dataset.pane === 'paneFlight') fetchTrajectory(flightOrigin.x, flightOrigin.y, flightDest.x, flightDest.y);
                 else if (btn.dataset.pane === 'paneEnsemble') fetchEnsemble();
+                else if (btn.dataset.pane === 'paneDynamics') fetchDynamics();
+                else if (btn.dataset.pane === 'paneRenewables') fetchRenewables();
+                else if (btn.dataset.pane === 'paneOcean') fetchOcean(0);
             });
         });
 
@@ -3176,6 +3408,30 @@
         document.getElementById('runEnsembleBtn').addEventListener('click', () => {
             fetchEnsemble();
         });
+        document.getElementById('refreshDynBtn').addEventListener('click', () => {
+            fetchDynamics();
+        });
+        document.getElementById('refreshRenBtn').addEventListener('click', () => {
+            fetchRenewables();
+        });
+        document.getElementById('refreshOcnBtn').addEventListener('click', () => {
+            fetchOcean(0);
+        });
+        document.getElementById('jumpWindSiteBtn').addEventListener('click', async () => {
+            if (latestRenewables && latestRenewables.optimal_wind_site) {
+                await fetchProbe(latestRenewables.optimal_wind_site.x, latestRenewables.optimal_wind_site.y);
+            }
+        });
+        document.getElementById('jumpSolarSiteBtn').addEventListener('click', async () => {
+            if (latestRenewables && latestRenewables.optimal_solar_site) {
+                await fetchProbe(latestRenewables.optimal_solar_site.x, latestRenewables.optimal_solar_site.y);
+            }
+        });
+        document.querySelectorAll('.geo-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                fetchOcean(parseInt(btn.dataset.op, 10));
+            });
+        });
         document.querySelectorAll('.slot-btn').forEach(btn => {
             btn.addEventListener('click', () => {
                 runSnapshotOp(parseInt(btn.dataset.op, 10), parseInt(btn.dataset.slot, 10));
@@ -3250,6 +3506,7 @@
         fetchSimulationState(0).then(() => {
             fetchProbe(50, 40);
             fetchStations();
+            fetchDynamics();
         });
     })();
     </script>
