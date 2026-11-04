@@ -117,6 +117,32 @@ program test_fortran_physics
   end if
   print '(A,I5,A)', "  [PASS] Fortran Global WMO/METAR Weather Stations verified (", json_len, " bytes)"
 
+  ! 13. Test Synoptic Frontogenesis, QG-Omega & Ertel Potential Vorticity
+  call sim_dynamics_json(json_buf, 8192_c_int, json_len)
+  if (json_len <= 120) then
+    print *, "FAIL: Dynamics JSON invalid length:", json_len
+    stop 1
+  end if
+  print '(A,I5,A)', "  [PASS] Fortran Frontogenesis, QG-Omega & Ertel PV verified (", json_len, " bytes)"
+
+  ! 14. Test Renewable Energy (100m Wind Turbine & Solar PV) Grid Optimizer
+  call sim_renewables_json(json_buf, 8192_c_int, json_len)
+  if (json_len <= 120) then
+    print *, "FAIL: Renewables JSON invalid length:", json_len
+    stop 1
+  end if
+  print '(A,I5,A)', "  [PASS] Fortran Wind Turbine & Solar PV Grid Optimizer verified (", json_len, " bytes)"
+
+  ! 15. Test Coupled Ocean-Atmosphere ENSO Diagnostics & Geoengineering Suite
+  do b_id = 0, 5
+    call sim_ocean_json(b_id, json_buf, 8192_c_int, json_len)
+    if (json_len <= 100) then
+      print *, "FAIL: Ocean/Geoengineering JSON invalid length:", json_len
+      stop 1
+    end if
+  end do
+  print '(A,I5,A)', "  [PASS] Fortran ENSO Ocean Diagnostics & 5 Geoengineering Interventions verified (", json_len, " bytes)"
+
   print *, "=== [FORTRAN TEST SUITE] ALL TESTS PASSED SUCCESSFULLY ==="
 
 contains

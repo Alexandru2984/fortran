@@ -116,4 +116,28 @@ assert len(d['stations']) == 8
 assert 'metar' in d['stations'][0] and 'icao' in d['stations'][0]
 "
 
+echo "14. Verifying Fortran Synoptic Frontogenesis & QG-Omega (/api/dynamics)..."
+curl -sf "${BASE_URL}/api/dynamics" | python3 -c "
+import sys, json
+d = json.load(sys.stdin)
+assert 'frontogenesis_max' in d and 'pv_max_pvu' in d
+assert 'cold_fronts' in d and 'warm_fronts' in d
+"
+
+echo "15. Verifying Fortran Wind & Solar Renewable Grid Optimizer (/api/renewables)..."
+curl -sf "${BASE_URL}/api/renewables" | python3 -c "
+import sys, json
+d = json.load(sys.stdin)
+assert 'wind_total_gw' in d and 'solar_total_gw' in d
+assert 'optimal_wind_site' in d and 'optimal_solar_site' in d
+"
+
+echo "16. Verifying Fortran Coupled Ocean ENSO & Geoengineering Suite (/api/ocean)..."
+curl -sf "${BASE_URL}/api/ocean?op=1" | python3 -c "
+import sys, json
+d = json.load(sys.stdin)
+assert d['geo_action'] == 'SAI_STRATOSPHERIC_SHIELD'
+assert len(d['thermocline_z20_m']) == 10 and 'nino34_anom_c' in d
+"
+
 echo "=== [API & SECURITY TEST SUITE] ALL CHECKS PASSED ==="

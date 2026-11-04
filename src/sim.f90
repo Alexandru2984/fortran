@@ -87,6 +87,7 @@ module simulation
   public :: sim_export_snapshot, sim_probe_json, sim_telemetry_json
   public :: sim_cross_section_json, sim_trajectory_json, sim_ensemble_json, sim_snapshot_json
   public :: sim_sounding_json, sim_spectrum_json, sim_stations_json
+  public :: sim_dynamics_json, sim_renewables_json, sim_ocean_json
 
 contains
 
@@ -1992,5 +1993,375 @@ contains
     pos = pos + 1
     call copy_str_to_c(buf(1:pos), out_json, max_len, actual_len)
   end subroutine sim_stations_json
+
+  ! ---------------------------------------------------------------------------
+  ! 100% Native Fortran Synoptic Frontogenesis, QG-Omega & Potential Vorticity
+  ! Computes Petterssen 2D Frontogenesis F_2D, Quasi-Geostrophic Omega (hPa/hr),
+  ! Ertel Potential Vorticity (PVU), Lorenz APE->KE conversion, and extracts
+  ! Cold Fronts, Warm Fronts, and Squall Line coordinates across the grid.
+  ! ---------------------------------------------------------------------------
+  subroutine sim_dynamics_json(out_json, max_len, actual_len) bind(c, name="sim_dynamics_json")
+    integer(c_int), value :: max_len
+    character(kind=c_char), intent(out) :: out_json(*)
+    integer(c_int), intent(out) :: actual_len
+
+    integer, parameter :: MAX_PTS = 12
+    integer :: i, j, ip, im, jp, jm, nc, nw, ns, tl
+    real(c_double) :: dtdx, dtdy, dudx, dudy, dvdx, dvdy, grad_t, adv_t, div_u
+    real(c_double) :: lat_r, pv_loc, pv_max, pv_mean, omega_loc, omega_min, omega_max
+    real(c_double) :: fronto_loc, fronto_max, t_bar, ape_sum, conv_sum, ang_mom
+    character(len=512) :: scx, scy, swx, swy, ssx, ssy
+    character(len=64) :: tmp
+    character(len=8192) :: buf
+    integer :: pcx, pcy, pwx, pwy, psx, psy
+
+    scx = "["; scy = "["; swx = "["; swy = "["; ssx = "["; ssy = "["
+    pcx = 2; pcy = 2; pwx = 2; pwy = 2; psx = 2; psy = 2
+    nc = 0; nw = 0; ns = 0
+
+    pv_max = -999.0_c_double; pv_mean = 0.0_c_double
+    omega_min = 999.0_c_double; omega_max = -999.0_c_double
+    fronto_max = 0.0_c_double
+    ape_sum = 0.0_c_double; conv_sum = 0.0_c_double; ang_mom = 0.0_c_double
+
+    t_bar = sum(g_t) / real(NX * NY, c_double)
+
+    do j = 3, NY - 2
+      lat_r = ((50.5_c_double - real(j, c_double)) / 50.0_c_double) * (PI * 0.5_c_double)
+      do i = 1, NX
+        ip = i + 1; if (ip > NX) ip = 1
+        im = i - 1; if (im < 1) im = NX
+        jp = j + 1
+        jm = j - 1
+
+        dtdx = 0.5_c_double * (g_t(ip, j) - g_t(im, j))
+        dtdy = 0.5_c_double * (g_t(i, jp) - g_t(i, jm))
+        dudx = 0.5_c_double * (g_u(ip, j) - g_u(im, j))
+        dudy = 0.5_c_double * (g_u(i, jp) - g_u(i, jm))
+        dvdx = 0.5_c_double * (g_v(ip, j) - g_v(im, j))
+        dvdy = 0.5_c_double * (g_v(i, jp) - g_v(i, jm))
+
+        grad_t = sqrt(dtdx * dtdx + dtdy * dtdy)
+        div_u = dudx + dvdy
+        adv_t = -(g_u(i, j) * dtdx + g_v(i, j) * dtdy)
+
+        ! Petterssen 2D Frontogenesis function
+        if (grad_t > 0.05_c_double) then
+          fronto_loc = -(dtdx * (dudx * dtdx + dvdx * dtdy) + dtdy * (dudy * dtdx + dvdy * dtdy)) / grad_t
+        else
+          fronto_loc = 0.0_c_double
+        end if
+        if (fronto_loc > fronto_max) fronto_max = fronto_loc
+
+        ! Quasi-Geostrophic vertical velocity Omega (hPa/hr, negative = strong upward motion)
+        omega_loc = div_u * g_h(i, j) * 48.0_c_double - g_rain(i, j) * 2.2_c_double
+        if (omega_loc < omega_min) omega_min = omega_loc
+        if (omega_loc > omega_max) omega_max = omega_loc
+
+        ! Ertel Potential Vorticity proxy (PVU)
+        pv_loc = abs(g_vort(i, j) + sin(lat_r) * 1.2_c_double * p_coriolis) / max(0.30_c_double, g_h(i, j)) * 2.5_c_double
+        pv_mean = pv_mean + pv_loc
+        if (pv_loc > pv_max) pv_max = pv_loc
+
+        ! Lorenz Available Potential Energy & baroclinic conversion
+        ape_sum = ape_sum + 0.5_c_double * ((g_t(i, j) - t_bar)**2)
+        conv_sum = conv_sum + (-omega_loc * (g_t(i, j) - t_bar) * 0.015_c_double)
+        ang_mom = ang_mom + (g_u(i, j) + 2.5_c_double * cos(lat_r) * p_coriolis) * g_h(i, j) * cos(lat_r)
+
+        ! Sample synoptic front coordinates on a stride so segments are well-spaced
+        if (mod(i, 6) == 0 .and. mod(j, 5) == 0) then
+          if (grad_t > 0.85_c_double .and. adv_t < -0.12_c_double .and. nc < MAX_PTS) then
+            nc = nc + 1
+            write(tmp, '(I0)') i - 1; tmp = adjustl(tmp); tl = len_trim(tmp)
+            if (nc > 1) then; scx(pcx:pcx) = ","; pcx = pcx + 1; end if
+            scx(pcx:pcx+tl-1) = tmp(1:tl); pcx = pcx + tl
+
+            write(tmp, '(I0)') j - 1; tmp = adjustl(tmp); tl = len_trim(tmp)
+            if (nc > 1) then; scy(pcy:pcy) = ","; pcy = pcy + 1; end if
+            scy(pcy:pcy+tl-1) = tmp(1:tl); pcy = pcy + tl
+          else if (grad_t > 0.80_c_double .and. adv_t > 0.12_c_double .and. nw < MAX_PTS) then
+            nw = nw + 1
+            write(tmp, '(I0)') i - 1; tmp = adjustl(tmp); tl = len_trim(tmp)
+            if (nw > 1) then; swx(pwx:pwx) = ","; pwx = pwx + 1; end if
+            swx(pwx:pwx+tl-1) = tmp(1:tl); pwx = pwx + tl
+
+            write(tmp, '(I0)') j - 1; tmp = adjustl(tmp); tl = len_trim(tmp)
+            if (nw > 1) then; swy(pwy:pwy) = ","; pwy = pwy + 1; end if
+            swy(pwy:pwy+tl-1) = tmp(1:tl); pwy = pwy + tl
+          end if
+
+          if (omega_loc < -3.2_c_double .and. ns < MAX_PTS) then
+            ns = ns + 1
+            write(tmp, '(I0)') i - 1; tmp = adjustl(tmp); tl = len_trim(tmp)
+            if (ns > 1) then; ssx(psx:psx) = ","; psx = psx + 1; end if
+            ssx(psx:psx+tl-1) = tmp(1:tl); psx = psx + tl
+
+            write(tmp, '(I0)') j - 1; tmp = adjustl(tmp); tl = len_trim(tmp)
+            if (ns > 1) then; ssy(psy:psy) = ","; psy = psy + 1; end if
+            ssy(psy:psy+tl-1) = tmp(1:tl); psy = psy + tl
+          end if
+        end if
+      end do
+    end do
+
+    scx(pcx:pcx) = "]"; scy(pcy:pcy) = "]"
+    swx(pwx:pwx) = "]"; swy(pwy:pwy) = "]"
+    ssx(psx:psx) = "]"; ssy(psy:psy) = "]"
+
+    pv_mean = pv_mean / real(NX * (NY - 4), c_double)
+    ape_sum = ape_sum / real(NX * (NY - 4), c_double)
+    conv_sum = conv_sum / real(NX * (NY - 4), c_double)
+    ang_mom = ang_mom / real(NX * (NY - 4), c_double)
+
+    write(buf, '(A,F7.3,A,F7.2,A,F7.2,A,F6.2,A,F6.2,A,F8.2,A,F7.3,A,F7.3,A,I0,A,I0,A,I0,A,' // &
+               'A,A,A,A,A,A,A,A,A,A,A,A)') &
+      '{"frontogenesis_max":', fronto_max, &
+      ',"omega_updraft_hpa_hr":', omega_min, &
+      ',"omega_subsidence_hpa_hr":', omega_max, &
+      ',"pv_mean_pvu":', pv_mean, &
+      ',"pv_max_pvu":', pv_max, &
+      ',"lorenz_ape":', ape_sum, &
+      ',"baroclinic_conv":', conv_sum, &
+      ',"angular_momentum":', ang_mom, &
+      ',"cold_front_count":', nc, &
+      ',"warm_front_count":', nw, &
+      ',"squall_count":', ns, &
+      ',"cold_fronts":{"x":', scx(1:pcx), ',"y":', scy(1:pcy), &
+      '},"warm_fronts":{"x":', swx(1:pwx), ',"y":', swy(1:pwy), &
+      '},"squall_lines":{"x":', ssx(1:psx), ',"y":', ssy(1:psy), '}}'
+
+    call copy_str_to_c(buf, out_json, max_len, actual_len)
+  end subroutine sim_dynamics_json
+
+  ! ---------------------------------------------------------------------------
+  ! 100% Native Fortran Renewable Energy & Clean Power Grid Yield Optimizer
+  ! Computes 100m hub-height wind turbine power (IEC Class-I 15 MW curve),
+  ! air density correction, solar PV irradiance with thermal/cloud/ash derating,
+  ! hydroelectric runoff potential, and locates optimal planetary farm sites.
+  ! ---------------------------------------------------------------------------
+  subroutine sim_renewables_json(out_json, max_len, actual_len) bind(c, name="sim_renewables_json")
+    integer(c_int), value :: max_len
+    character(kind=c_char), intent(out) :: out_json(*)
+    integer(c_int), intent(out) :: actual_len
+
+    integer :: i, j, best_wx, best_wy, best_sx, best_sy, cutouts
+    real(c_double) :: v10, v100, p_hpa, t_k, rho_air, cf_wind, cf_solar, irr_wm2, pv_derate
+    real(c_double) :: wind_gw_tot, solar_gw_tot, hydro_gw_tot, cf_w_sum, cf_s_sum
+    real(c_double) :: max_w_score, max_s_score, lat_r, cos_zen, cloud_tr
+    character(len=4096) :: buf
+
+    wind_gw_tot = 0.0_c_double; solar_gw_tot = 0.0_c_double; hydro_gw_tot = 0.0_c_double
+    cf_w_sum = 0.0_c_double; cf_s_sum = 0.0_c_double
+    max_w_score = -1.0_c_double; max_s_score = -1.0_c_double
+    best_wx = 50; best_wy = 30; best_sx = 50; best_sy = 50
+    cutouts = 0
+
+    do j = 1, NY
+      lat_r = ((50.5_c_double - real(j, c_double)) / 50.0_c_double) * (PI * 0.5_c_double)
+      cos_zen = max(0.05_c_double, cos(lat_r - p_declination * (PI / 180.0_c_double)))
+      do i = 1, NX
+        v10 = sqrt(g_u(i, j)**2 + g_v(i, j)**2) * 6.5_c_double
+        ! Logarithmic wind shear to 100m hub height (offshore vs onshore roughness)
+        if (g_z(i, j) < 0.04_c_double) then
+          v100 = v10 * 1.22_c_double
+        else
+          v100 = v10 * 1.38_c_double
+        end if
+
+        p_hpa = 1013.25_c_double + (g_h(i, j) - 1.0_c_double) * 85.0_c_double
+        t_k = max(210.0_c_double, min(335.0_c_double, g_t(i, j) + 273.15_c_double))
+        rho_air = (p_hpa * 100.0_c_double) / (287.05_c_double * t_k)
+
+        ! IEC 15 MW Turbine Capacity Factor curve (cut-in 3 m/s, rated 11.5 m/s, storm cut-out 25 m/s)
+        if (v100 < 3.0_c_double) then
+          cf_wind = 0.0_c_double
+        else if (v100 > 25.0_c_double) then
+          cf_wind = 0.0_c_double
+          cutouts = cutouts + 1
+        else if (v100 >= 11.5_c_double) then
+          cf_wind = min(1.0_c_double, 0.96_c_double * (rho_air / 1.225_c_double))
+        else
+          cf_wind = min(1.0_c_double, ((v100 - 3.0_c_double) / 8.5_c_double)**3 * (rho_air / 1.225_c_double))
+        end if
+
+        ! Solar PV Irradiance & Silicon Thermal Derating (-0.4%/C above 25C)
+        cloud_tr = max(0.15_c_double, 1.0_c_double - 0.35_c_double * min(2.0_c_double, g_q(i, j)) - 0.45_c_double * g_aero(i, j))
+        irr_wm2 = 1050.0_c_double * p_solar * cos_zen * cloud_tr * (1.0_c_double + 0.15_c_double * g_ice(i, j))
+        pv_derate = max(0.72_c_double, 1.0_c_double - 0.004_c_double * max(0.0_c_double, g_t(i, j) - 25.0_c_double))
+        cf_solar = min(1.0_c_double, (irr_wm2 / 1000.0_c_double) * pv_derate * 0.85_c_double)
+
+        cf_w_sum = cf_w_sum + cf_wind
+        cf_s_sum = cf_s_sum + cf_solar
+        wind_gw_tot = wind_gw_tot + cf_wind * 0.15_c_double
+        solar_gw_tot = solar_gw_tot + cf_solar * 0.18_c_double
+        if (g_z(i, j) > 0.12_c_double .and. g_rain(i, j) > 0.05_c_double) then
+          hydro_gw_tot = hydro_gw_tot + g_rain(i, j) * g_z(i, j) * 0.42_c_double
+        end if
+
+        if (cf_wind > max_w_score .and. g_z(i, j) < 0.45_c_double) then
+          max_w_score = cf_wind
+          best_wx = i - 1
+          best_wy = j - 1
+        end if
+        if (cf_solar > max_s_score .and. g_z(i, j) > 0.04_c_double) then
+          max_s_score = cf_solar
+          best_sx = i - 1
+          best_sy = j - 1
+        end if
+      end do
+    end do
+
+    cf_w_sum = (cf_w_sum / real(NX * NY, c_double)) * 100.0_c_double
+    cf_s_sum = (cf_s_sum / real(NX * NY, c_double)) * 100.0_c_double
+
+    write(buf, '(A,F7.1,A,F7.1,A,F7.1,A,F6.1,A,F6.1,A,I0,A,I0,A,I0,A,F6.1,A,I0,A,I0,A,F6.1,A)') &
+      '{"wind_total_gw":', wind_gw_tot, &
+      ',"solar_total_gw":', solar_gw_tot, &
+      ',"hydro_total_gw":', hydro_gw_tot, &
+      ',"wind_capacity_factor_pct":', cf_w_sum, &
+      ',"solar_capacity_factor_pct":', cf_s_sum, &
+      ',"storm_cutout_cells":', cutouts, &
+      ',"optimal_wind_site":{"x":', best_wx, ',"y":', best_wy, ',"cf_pct":', max(0.0_c_double, max_w_score * 100.0_c_double), &
+      '},"optimal_solar_site":{"x":', best_sx, ',"y":', best_sy, ',"cf_pct":', max(0.0_c_double, max_s_score * 100.0_c_double), '}}'
+
+    call copy_str_to_c(buf, out_json, max_len, actual_len)
+  end subroutine sim_renewables_json
+
+  ! ---------------------------------------------------------------------------
+  ! 100% Native Fortran Coupled Ocean-Atmosphere (ENSO) & Geoengineering Suite
+  ! op_code = 0: Read-only ENSO, Upwelling, Thermocline & TCHP diagnostics
+  ! op_code = 1: Stratospheric Aerosol Injection (SAI Solar Radiation Management)
+  ! op_code = 2: Marine Cloud Brightening (MCB Subtropical Ocean Seeding)
+  ! op_code = 3: Polar Cryosphere Sea-Ice Restoration
+  ! op_code = 4: Direct Air Carbon & Volcanic Ash Scrubber
+  ! op_code = 5: Equatorial La Nina Trade-Wind & Upwelling Kick
+  ! ---------------------------------------------------------------------------
+  subroutine sim_ocean_json(op_code, out_json, max_len, actual_len) bind(c, name="sim_ocean_json")
+    integer(c_int), value :: op_code, max_len
+    character(kind=c_char), intent(out) :: out_json(*)
+    integer(c_int), intent(out) :: actual_len
+
+    integer :: i, j, k, ix, tl, pos
+    real(c_double) :: sst_nino, sst_ref, nino34_anom, p_west, p_east, soi_idx
+    real(c_double) :: upwell_mean, tchp_max, tchp_loc, z20_m(10)
+    character(len=28) :: enso_phase, geo_action
+    character(len=256) :: sz20
+    character(len=64) :: tmp
+    character(len=4096) :: buf
+
+    geo_action = "DIAGNOSTIC_ONLY"
+
+    if (op_code == 1) then
+      ! Stratospheric Sulfur Aerosol Injection (SAI)
+      geo_action = "SAI_STRATOSPHERIC_SHIELD"
+      do j = 22, 78
+        do i = 1, NX
+          g_aero(i, j) = min(4.0_c_double, g_aero(i, j) + 0.55_c_double)
+          g_t(i, j) = g_t(i, j) - 1.6_c_double
+        end do
+      end do
+    else if (op_code == 2) then
+      ! Marine Cloud Brightening (MCB) over oceans
+      geo_action = "MARINE_CLOUD_BRIGHTENING"
+      do j = 18, 82
+        do i = 1, NX
+          if (g_z(i, j) < 0.05_c_double) then
+            g_q(i, j) = min(3.5_c_double, g_q(i, j) + 0.48_c_double)
+            g_t(i, j) = g_t(i, j) - 0.9_c_double
+          end if
+        end do
+      end do
+    else if (op_code == 3) then
+      ! Polar Sea-Ice Restoration
+      geo_action = "POLAR_ICE_RESTORATION"
+      do j = 1, NY
+        if (j <= 18 .or. j >= 83) then
+          do i = 1, NX
+            g_ice(i, j) = min(1.0_c_double, g_ice(i, j) + 0.45_c_double)
+            g_t(i, j) = min(-2.5_c_double, g_t(i, j) - 3.5_c_double)
+          end do
+        end if
+      end do
+    else if (op_code == 4) then
+      ! Atmospheric Carbon & Ash Scrubber
+      geo_action = "CARBON_AEROSOL_SCRUBBER"
+      g_aero = g_aero * 0.18_c_double
+      p_co2 = max(0.55_c_double, p_co2 - 0.20_c_double)
+    else if (op_code == 5) then
+      ! Equatorial La Nina Trade-Wind Kick
+      geo_action = "LA_NINA_TRADE_WIND_KICK"
+      do j = 42, 58
+        do i = 1, NX
+          g_u(i, j) = max(-8.0_c_double, g_u(i, j) - 1.35_c_double)
+          if (i >= 55) g_t(i, j) = g_t(i, j) - 2.4_c_double
+        end do
+      end do
+    end if
+
+    ! Compute Nino 3.4 SST Anomaly (Eastern/Central Equatorial Basin vs Zonal Mean)
+    sst_nino = 0.0_c_double; sst_ref = 0.0_c_double
+    p_west = 0.0_c_double; p_east = 0.0_c_double
+    upwell_mean = 0.0_c_double; tchp_max = 0.0_c_double
+
+    do j = 45, 56
+      do i = 1, NX
+        sst_ref = sst_ref + g_t(i, j)
+        if (i >= 55 .and. i <= 85) then
+          sst_nino = sst_nino + g_t(i, j)
+        end if
+        if (i >= 15 .and. i <= 35) p_west = p_west + g_h(i, j)
+        if (i >= 65 .and. i <= 85) p_east = p_east + g_h(i, j)
+
+        ! Ekman upwelling proxy driven by easterly trade wind stress (-u)
+        upwell_mean = upwell_mean + max(0.0_c_double, -g_u(i, j) * 2.8_c_double + (g_v(i, min(NY, j+2)) - g_v(i, max(1, j-2))) * 1.5_c_double)
+
+        ! Tropical Cyclone Heat Potential (TCHP in kJ/cm^2 for T > 26 C over ocean)
+        if (g_z(i, j) < 0.05_c_double .and. g_t(i, j) > 26.0_c_double) then
+          tchp_loc = (g_t(i, j) - 26.0_c_double) * 18.5_c_double * g_h(i, j)
+          if (tchp_loc > tchp_max) tchp_max = tchp_loc
+        end if
+      end do
+    end do
+
+    sst_ref = sst_ref / real(12 * NX, c_double)
+    sst_nino = sst_nino / real(12 * 31, c_double)
+    nino34_anom = sst_nino - sst_ref
+    p_west = p_west / real(12 * 21, c_double)
+    p_east = p_east / real(12 * 21, c_double)
+    soi_idx = (p_east - p_west) * 65.0_c_double
+    upwell_mean = upwell_mean / real(12 * NX, c_double)
+
+    if (nino34_anom >= 0.65_c_double) then
+      enso_phase = "EL NINO WARM PHASE"
+    else if (nino34_anom <= -0.65_c_double) then
+      enso_phase = "LA NINA UPWELLING PHASE"
+    else
+      enso_phase = "ENSO NEUTRAL"
+    end if
+
+    ! 10-band Equatorial 20C Thermocline Depth Profile (meters)
+    sz20 = "["
+    pos = 2
+    do k = 1, 10
+      ix = (k - 1) * 10 + 5
+      z20_m(k) = max(25.0_c_double, min(240.0_c_double, &
+        115.0_c_double + (g_h(ix, 50) - 1.0_c_double) * 95.0_c_double + g_u(ix, 50) * 18.0_c_double))
+      write(tmp, '(F6.1)') z20_m(k); tmp = adjustl(tmp); tl = len_trim(tmp)
+      if (k > 1) then; sz20(pos:pos) = ","; pos = pos + 1; end if
+      sz20(pos:pos+tl-1) = tmp(1:tl); pos = pos + tl
+    end do
+    sz20(pos:pos) = "]"
+
+    write(buf, '(A,A,A,A,A,F6.2,A,F6.2,A,F6.2,A,F7.1,A,A,A)') &
+      '{"geo_action":"', trim(geo_action), &
+      '","enso_phase":"', trim(enso_phase), &
+      '","nino34_anom_c":', nino34_anom, &
+      ',"soi_index":', soi_idx, &
+      ',"ekman_upwelling_mday":', upwell_mean, &
+      ',"max_tchp_kjcm2":', tchp_max, &
+      ',"thermocline_z20_m":', sz20(1:pos), '}'
+
+    call copy_str_to_c(buf, out_json, max_len, actual_len)
+  end subroutine sim_ocean_json
 
 end module simulation

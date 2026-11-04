@@ -41,6 +41,9 @@ extern void sim_snapshot_json(int op_code, int slot_id, char *out_json, int max_
 extern void sim_sounding_json(int px, int py, char *out_json, int max_len, int *actual_len);
 extern void sim_spectrum_json(char *out_json, int max_len, int *actual_len);
 extern void sim_stations_json(char *out_json, int max_len, int *actual_len);
+extern void sim_dynamics_json(char *out_json, int max_len, int *actual_len);
+extern void sim_renewables_json(char *out_json, int max_len, int *actual_len);
+extern void sim_ocean_json(int op_code, char *out_json, int max_len, int *actual_len);
 
 static pthread_mutex_t grid_mutex = PTHREAD_MUTEX_INITIALIZER;
 static pthread_mutex_t client_count_mutex = PTHREAD_MUTEX_INITIALIZER;
@@ -401,6 +404,31 @@ static void handle_request(int client_fd, char* request) {
         pthread_mutex_unlock(&grid_mutex);
 
         send_response(client_fd, "200 OK", "application/json", stn_json, (size_t)stn_len);
+    } else if (strcmp(target, "/api/dynamics") == 0) {
+        char dyn_json[8192];
+        int dyn_len = 0;
+        pthread_mutex_lock(&grid_mutex);
+        sim_dynamics_json(dyn_json, (int)sizeof(dyn_json), &dyn_len);
+        pthread_mutex_unlock(&grid_mutex);
+
+        send_response(client_fd, "200 OK", "application/json", dyn_json, (size_t)dyn_len);
+    } else if (strcmp(target, "/api/renewables") == 0) {
+        char ren_json[4096];
+        int ren_len = 0;
+        pthread_mutex_lock(&grid_mutex);
+        sim_renewables_json(ren_json, (int)sizeof(ren_json), &ren_len);
+        pthread_mutex_unlock(&grid_mutex);
+
+        send_response(client_fd, "200 OK", "application/json", ren_json, (size_t)ren_len);
+    } else if (strcmp(target, "/api/ocean") == 0) {
+        int op = parse_query_int(query, "op", 0, 0, 5);
+        char ocn_json[4096];
+        int ocn_len = 0;
+        pthread_mutex_lock(&grid_mutex);
+        sim_ocean_json(op, ocn_json, (int)sizeof(ocn_json), &ocn_len);
+        pthread_mutex_unlock(&grid_mutex);
+
+        send_response(client_fd, "200 OK", "application/json", ocn_json, (size_t)ocn_len);
     } else if (strcmp(target, "/api/telemetry") == 0) {
         char meta[8192];
         int meta_len = 0;
