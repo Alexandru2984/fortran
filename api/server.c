@@ -27,12 +27,17 @@ extern void sim_init_preset(int preset_id);
 extern void sim_step_n(int n_steps);
 extern void sim_interact_ext(int cx, int cy, int brush_type, int radius, double val);
 extern void sim_set_params(double solar, double coriolis, double co2, double diffusion);
+extern void sim_set_astronomy(double declination, int diurnal_flag);
 extern void sim_export_snapshot(
     double *sh, double *su, double *sv, double *st, double *sq,
     double *sz, double *srain, double *sice, double *saero, double *svort,
     char *meta_json, int meta_cap, int *meta_len);
 extern void sim_telemetry_json(char *out_json, int max_len, int *actual_len);
 extern void sim_probe_json(int px, int py, char *out_json, int max_len, int *actual_len);
+extern void sim_cross_section_json(int lat_y, char *out_json, int max_len, int *actual_len);
+extern void sim_trajectory_json(int x1, int y1, int x2, int y2, char *out_json, int max_len, int *actual_len);
+extern void sim_ensemble_json(char *out_json, int max_len, int *actual_len);
+extern void sim_snapshot_json(int op_code, int slot_id, char *out_json, int max_len, int *actual_len);
 
 static pthread_mutex_t grid_mutex = PTHREAD_MUTEX_INITIALIZER;
 static pthread_mutex_t client_count_mutex = PTHREAD_MUTEX_INITIALIZER;
@@ -277,8 +282,8 @@ static void handle_request(int client_fd, char* request) {
         int steps = parse_query_int(query, "steps", 1, 1, 20);
         send_full_state_response(client_fd, steps);
     } else if (strcmp(target, "/api/reset") == 0 || strcmp(target, "/api/preset") == 0) {
-        int preset_id = parse_query_int(query, "id", 0, 0, 6);
-        if (preset_id == 0) preset_id = parse_query_int(query, "preset", 1, 1, 6);
+        int preset_id = parse_query_int(query, "id", 0, 0, 8);
+        if (preset_id == 0) preset_id = parse_query_int(query, "preset", 1, 1, 8);
         pthread_mutex_lock(&grid_mutex);
         sim_init_preset(preset_id);
         pthread_mutex_unlock(&grid_mutex);
@@ -303,11 +308,16 @@ static void handle_request(int client_fd, char* request) {
         double coriolis = parse_query_double(query, "coriolis", 1.0, 0.0, 2.5);
         double co2 = parse_query_double(query, "co2", 1.0, 0.5, 2.5);
         double diffusion = parse_query_double(query, "diffusion", 1.0, 0.2, 2.0);
+        double decl = parse_query_double(query, "declination", 999.0, -23.5, 23.5);
+        int diurnal = parse_query_int(query, "diurnal", -1, 0, 1);
 
         char meta[8192];
         int meta_len = 0;
         pthread_mutex_lock(&grid_mutex);
         sim_set_params(solar, coriolis, co2, diffusion);
+        if (decl <= 23.5 && diurnal >= 0) {
+            sim_set_astronomy(decl, diurnal);
+        }
         sim_telemetry_json(meta, (int)sizeof(meta), &meta_len);
         pthread_mutex_unlock(&grid_mutex);
 
@@ -323,6 +333,45 @@ static void handle_request(int client_fd, char* request) {
         pthread_mutex_unlock(&grid_mutex);
 
         send_response(client_fd, "200 OK", "application/json", probe_json, (size_t)probe_len);
+    } else if (strcmp(target, "/api/cross_section") == 0) {
+        int lat_y = parse_query_int(query, "y", NY / 2, 0, NY - 1);
+        char cs_json[8192];
+        int cs_len = 0;
+        pthread_mutex_lock(&grid_mutex);
+        sim_cross_section_json(lat_y, cs_json, (int)sizeof(cs_json), &cs_len);
+        pthread_mutex_unlock(&grid_mutex);
+
+        send_response(client_fd, "200 OK", "application/json", cs_json, (size_t)cs_len);
+    } else if (strcmp(target, "/api/trajectory") == 0) {
+        int x1 = parse_query_int(query, "x1", 20, 0, NX - 1);
+        int y1 = parse_query_int(query, "y1", 40, 0, NY - 1);
+        int x2 = parse_query_int(query, "x2", 80, 0, NX - 1);
+        int y2 = parse_query_int(query, "y2", 35, 0, NY - 1);
+        char tr_json[8192];
+        int tr_len = 0;
+        pthread_mutex_lock(&grid_mutex);
+        sim_trajectory_json(x1, y1, x2, y2, tr_json, (int)sizeof(tr_json), &tr_len);
+        pthread_mutex_unlock(&grid_mutex);
+
+        send_response(client_fd, "200 OK", "application/json", tr_json, (size_t)tr_len);
+    } else if (strcmp(target, "/api/ensemble") == 0) {
+        char ens_json[4096];
+        int ens_len = 0;
+        pthread_mutex_lock(&grid_mutex);
+        sim_ensemble_json(ens_json, (int)sizeof(ens_json), &ens_len);
+        pthread_mutex_unlock(&grid_mutex);
+
+        send_response(client_fd, "200 OK", "application/json", ens_json, (size_t)ens_len);
+    } else if (strcmp(target, "/api/snapshot") == 0) {
+        int op = parse_query_int(query, "op", 3, 1, 3);
+        int slot = parse_query_int(query, "slot", 1, 1, 4);
+        char snap_json[4096];
+        int snap_len = 0;
+        pthread_mutex_lock(&grid_mutex);
+        sim_snapshot_json(op, slot, snap_json, (int)sizeof(snap_json), &snap_len);
+        pthread_mutex_unlock(&grid_mutex);
+
+        send_response(client_fd, "200 OK", "application/json", snap_json, (size_t)snap_len);
     } else if (strcmp(target, "/api/telemetry") == 0) {
         char meta[8192];
         int meta_len = 0;

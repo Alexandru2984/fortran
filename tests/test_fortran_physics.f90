@@ -12,8 +12,8 @@ program test_fortran_physics
 
   print *, "=== [FORTRAN TEST SUITE] Starting Planetary NWP Verification ==="
 
-  ! 1. Test all 6 Planetary Presets & Multi-Step Integration
-  do p_id = 1, 6
+  ! 1. Test all 8 Planetary Presets & Multi-Step Integration
+  do p_id = 1, 8
     call sim_init_preset(p_id)
     call sim_step_n(8_c_int)
     call sim_export_snapshot(sh, su, sv, st, sq, sz, srain, sice, saero, svort, &
@@ -53,6 +53,45 @@ program test_fortran_physics
     stop 1
   end if
   print '(A,I5,A)', "  [PASS] Weather Sonde 24h numerical forecast JSON verified (", json_len, " bytes)"
+
+  ! 5. Test Astronomy Forcing (Declination & Diurnal Cycle)
+  call sim_set_astronomy(22.5_c_double, 1_c_int)
+  call sim_step_n(4_c_int)
+
+  ! 6. Test Vertical Tropospheric Cross-Section & Zonal Mean Solver
+  call sim_cross_section_json(45_c_int, json_buf, 8192_c_int, json_len)
+  if (json_len <= 150) then
+    print *, "FAIL: Cross-section JSON invalid length:", json_len
+    stop 1
+  end if
+  print '(A,I5,A)', "  [PASS] Fortran Vertical Cross-Section & Zonal Mean verified (", json_len, " bytes)"
+
+  ! 7. Test RK4 Lagrangian Trajectory & Flight Route Optimizer
+  call sim_trajectory_json(18_c_int, 42_c_int, 82_c_int, 36_c_int, json_buf, 8192_c_int, json_len)
+  if (json_len <= 150) then
+    print *, "FAIL: Trajectory JSON invalid length:", json_len
+    stop 1
+  end if
+  print '(A,I5,A)', "  [PASS] Fortran RK4 Lagrangian Trajectory & Flight Solver verified (", json_len, " bytes)"
+
+  ! 8. Test 5-Member Perturbed Physics Ensemble & Circulation Cells
+  call sim_ensemble_json(json_buf, 8192_c_int, json_len)
+  if (json_len <= 100) then
+    print *, "FAIL: Ensemble JSON invalid length:", json_len
+    stop 1
+  end if
+  print '(A,I5,A)', "  [PASS] Fortran 5-Member Perturbed Ensemble verified (", json_len, " bytes)"
+
+  ! 9. Test In-Memory Climate Checkpoint Save / Diff / Restore
+  call sim_snapshot_json(1_c_int, 1_c_int, json_buf, 8192_c_int, json_len)
+  call sim_step_n(3_c_int)
+  call sim_snapshot_json(3_c_int, 1_c_int, json_buf, 8192_c_int, json_len)
+  call sim_snapshot_json(2_c_int, 1_c_int, json_buf, 8192_c_int, json_len)
+  if (json_len <= 80) then
+    print *, "FAIL: Snapshot JSON invalid length:", json_len
+    stop 1
+  end if
+  print '(A,I5,A)', "  [PASS] Fortran Climate Checkpoint & Anomaly Diff Lab verified (", json_len, " bytes)"
 
   print *, "=== [FORTRAN TEST SUITE] ALL TESTS PASSED SUCCESSFULLY ==="
 

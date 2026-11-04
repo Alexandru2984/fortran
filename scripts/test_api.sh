@@ -35,8 +35,8 @@ if [ "${METHOD_CODE}" != "405" ]; then
     exit 1
 fi
 
-echo "4. Verifying all 6 Fortran Scenario Presets & Telemetry..."
-for p in 1 2 3 4 5 6; do
+echo "4. Verifying all 8 Fortran Scenario Presets & Telemetry..."
+for p in 1 2 3 4 5 6 7 8; do
     curl -sf "${BASE_URL}/api/preset?id=${p}" | grep -q "\"preset\":${p}"
 done
 
@@ -62,5 +62,33 @@ assert d['meta']['tick'] == 4
 echo "7. Verifying extreme parameter bounds & header injection immunity..."
 curl -sf -H "User-Agent: Mozilla/5.0 x=999 y=999 val=99999" \
     "${BASE_URL}/api/interact?x=-9999&y=99999&btype=7&radius=999&val=99999" | grep -q '"interacted"'
+
+echo "8. Verifying Fortran Vertical Cross-Section (/api/cross_section)..."
+curl -sf "${BASE_URL}/api/cross_section?y=45" | python3 -c "
+import sys, json
+d = json.load(sys.stdin)
+assert len(d['terrain_km']) == 25 and len(d['jet300_ms']) == 25
+assert len(d['zonal_bands']['temp_c']) == 10
+"
+
+echo "9. Verifying Fortran RK4 Lagrangian Trajectory & Flight Route (/api/trajectory)..."
+curl -sf "${BASE_URL}/api/trajectory?x1=15&y1=45&x2=85&y2=35" | python3 -c "
+import sys, json
+d = json.load(sys.stdin)
+assert len(d['flight_route']['x']) == 12
+assert len(d['trajectories']['balloon_700']['x']) == 16
+assert d['distance_km'] > 0
+"
+
+echo "10. Verifying Fortran 5-Member Ensemble & Snapshot Anomaly Lab (/api/ensemble, /api/snapshot)..."
+curl -sf "${BASE_URL}/api/ensemble" | python3 -c "
+import sys, json
+d = json.load(sys.stdin)
+assert len(d['members']['temp_c']) == 5
+assert 'hadley_ms' in d and 'predictability_pct' in d
+"
+curl -sf "${BASE_URL}/api/snapshot?op=1&slot=2" | grep -q '"action":"saved"'
+curl -sf "${BASE_URL}/api/snapshot?op=3&slot=2" | grep -q '"action":"diff"'
+curl -sf "${BASE_URL}/api/snapshot?op=2&slot=2" | grep -q '"action":"restored"'
 
 echo "=== [API & SECURITY TEST SUITE] ALL CHECKS PASSED ==="

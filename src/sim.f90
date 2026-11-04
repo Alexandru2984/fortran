@@ -36,6 +36,22 @@ module simulation
   real(c_double), save :: p_coriolis = 1.0_c_double   ! Planetary rotation multiplier (0.0 .. 2.5)
   real(c_double), save :: p_co2 = 1.0_c_double        ! Greenhouse forcing multiplier (0.5 .. 2.5)
   real(c_double), save :: p_diffusion = 1.0_c_double  ! Eddy turbulent diffusion (0.2 .. 2.0)
+  real(c_double), save :: p_declination = 0.0_c_double ! Solar seasonal declination (-23.5 .. +23.5 deg)
+  integer(c_int), save :: p_diurnal = 0                ! Moving diurnal sun wave (0=off, 1=on)
+
+  ! 4 In-Memory Fortran Climate Checkpoint Slots for Anomaly & Attribution Lab
+  integer(c_int), parameter :: MAX_SLOTS = 4
+  logical, save :: snap_used(MAX_SLOTS) = .false.
+  integer(c_int), save :: snap_tick(MAX_SLOTS) = 0
+  integer(c_int), save :: snap_preset(MAX_SLOTS) = 1
+  real(c_double), save :: snap_h(NX, NY, MAX_SLOTS) = 1.0_c_double
+  real(c_double), save :: snap_u(NX, NY, MAX_SLOTS) = 0.0_c_double
+  real(c_double), save :: snap_v(NX, NY, MAX_SLOTS) = 0.0_c_double
+  real(c_double), save :: snap_t(NX, NY, MAX_SLOTS) = 15.0_c_double
+  real(c_double), save :: snap_q(NX, NY, MAX_SLOTS) = 0.5_c_double
+  real(c_double), save :: snap_z(NX, NY, MAX_SLOTS) = 0.0_c_double
+  real(c_double), save :: snap_ice(NX, NY, MAX_SLOTS) = 0.0_c_double
+  real(c_double), save :: snap_aero(NX, NY, MAX_SLOTS) = 0.0_c_double
 
   ! Simulation clock & telemetry state in Fortran
   integer(c_int), save :: sim_tick = 0
@@ -67,8 +83,9 @@ module simulation
   integer(c_int), save :: alert_code = 0
 
   public :: init_grid, step_grid, interact
-  public :: sim_init_preset, sim_step_n, sim_interact_ext, sim_set_params
+  public :: sim_init_preset, sim_step_n, sim_interact_ext, sim_set_params, sim_set_astronomy
   public :: sim_export_snapshot, sim_probe_json, sim_telemetry_json
+  public :: sim_cross_section_json, sim_trajectory_json, sim_ensemble_json, sim_snapshot_json
 
 contains
 
@@ -213,7 +230,7 @@ contains
     real(c_double) :: lat_factor, lat_signed, dx, dy, r, angle, swirl, ridge1, ridge2
 
     active_preset = preset_id
-    if (active_preset < 1 .or. active_preset > 6) active_preset = 1
+    if (active_preset < 1 .or. active_preset > 8) active_preset = 1
 
     sim_tick = 0
     hist_count = 0
@@ -223,6 +240,8 @@ contains
     p_coriolis = 1.0_c_double
     p_co2 = 1.0_c_double
     p_diffusion = 1.0_c_double
+    p_declination = 0.0_c_double
+    p_diurnal = 0
 
     if (active_preset == 4) then
       p_solar = 0.78_c_double
@@ -233,6 +252,18 @@ contains
     else if (active_preset == 6) then
       p_solar = 1.22_c_double
       p_co2 = 1.45_c_double
+      p_declination = 18.0_c_double
+    else if (active_preset == 7) then
+      ! Mars Dust Storm parameters
+      p_solar = 0.72_c_double
+      p_coriolis = 0.95_c_double
+      p_co2 = 0.75_c_double
+      p_diffusion = 0.80_c_double
+    else if (active_preset == 8) then
+      ! Tidally-Locked Exoplanet parameters
+      p_solar = 1.15_c_double
+      p_coriolis = 0.45_c_double
+      p_co2 = 1.10_c_double
     end if
 
     do j = 1, NY
@@ -357,6 +388,48 @@ contains
           swirl = 1.6_c_double * (r / 12.0_c_double) * exp(-(r / 16.0_c_double)**2)
           g_u(i, j) = swirl * sin(angle)
           g_v(i, j) = -swirl * cos(angle)
+
+        case (7)
+          ! Preset 7: Mars Global Dust Storm, Olympus Mons Shield & Hellas Basin
+          g_t(i, j) = -8.0_c_double - 42.0_c_double * (lat_factor**1.25_c_double)
+          g_q(i, j) = 0.08_c_double * (1.0_c_double - 0.6_c_double * lat_factor)
+          ! Olympus Mons mega-volcano at (26, 36) & Tharsis Rise
+          dx = real(i - 26, c_double)
+          dy = real(j - 36, c_double)
+          r = sqrt(dx * dx + dy * dy)
+          g_z(i, j) = 1.65_c_double * exp(-(r / 8.0_c_double)**2) &
+                      + 0.45_c_double * exp(-((real(i - 34, c_double)/14.0_c_double)**2 + (real(j - 48, c_double)/18.0_c_double)**2))
+          ! Hellas Planitia deep basin in Southern Hemisphere
+          r = sqrt(real(i - 72, c_double)**2 + real(j - 68, c_double)**2)
+          if (r < 14.0_c_double) then
+            g_z(i, j) = max(0.0_c_double, g_z(i, j) - 0.4_c_double * (1.0_c_double - (r / 14.0_c_double)**2))
+            g_h(i, j) = 1.28_c_double
+          end if
+          ! Planetary-scale dust plume + thermal tide winds
+          g_aero(i, j) = 2.6_c_double * exp(-((lat_factor - 0.25_c_double) / 0.42_c_double)**2) &
+                         + 1.8_c_double * exp(-((real(i - 65, c_double)/18.0_c_double)**2 + (real(j - 58, c_double)/15.0_c_double)**2))
+          g_u(i, j) = 3.2_c_double * cos(lat_signed * PI * 1.5_c_double)
+          g_v(i, j) = 0.8_c_double * sin(real(i, c_double) * 2.0_c_double * PI / real(NX, c_double))
+          if (lat_factor > 0.78_c_double) g_ice(i, j) = 0.85_c_double
+
+        case (8)
+          ! Preset 8: Tidally-Locked Exoplanet (TRAPPIST-1e Eyeball World)
+          dx = real(i - 50, c_double)
+          dy = real(j - 50, c_double)
+          r = sqrt(dx * dx + dy * dy)
+          angle = atan2(dy, dx)
+          ! Substellar warm ocean oasis at center, frozen nightside at periphery
+          g_t(i, j) = -42.0_c_double + 78.0_c_double * exp(-(r / 28.0_c_double)**2)
+          if (g_t(i, j) < -2.0_c_double) then
+            g_ice(i, j) = min(1.0_c_double, (-2.0_c_double - g_t(i, j)) / 18.0_c_double)
+          else
+            g_ice(i, j) = 0.0_c_double
+          end if
+          g_q(i, j) = 1.85_c_double * exp(-(r / 22.0_c_double)**2)
+          g_h(i, j) = 1.08_c_double - 0.34_c_double * exp(-(r / 18.0_c_double)**2)
+          ! Equatorial super-rotation + radial inflow to substellar point
+          g_u(i, j) = 2.8_c_double * exp(-(lat_factor / 0.32_c_double)**2) - 1.1_c_double * cos(angle) * exp(-(r / 24.0_c_double)**2)
+          g_v(i, j) = -1.1_c_double * sin(angle) * exp(-(r / 24.0_c_double)**2)
         end select
       end do
     end do
@@ -496,11 +569,20 @@ contains
                        - 0.5_c_double * (dt / dx) * g_u(i, j) * (g_aero(ip, j) - g_aero(im, j)) &
                        - 0.5_c_double * (dt / dy) * g_v(i, j) * (g_aero(i, jp) - g_aero(i, jm))
 
-        ! Radiative equilibrium temperature with solar insolation, elevation lapse rate, ice albedo & CO2
+        ! Radiative equilibrium temperature with solar insolation, seasonal declination, diurnal wave, ice albedo & CO2
         albedo_cool = 6.5_c_double * g_ice(i, j) + 3.2_c_double * g_aero(i, j)
         ghg_warm = 7.5_c_double * (p_co2 - 1.0_c_double)
-        eq_temp = (32.0_c_double * p_solar - 30.0_c_double * (lat_factor**1.35_c_double)) &
+        eq_temp = (32.0_c_double * p_solar - 30.0_c_double * (abs(lat_signed + (p_declination / 90.0_c_double))**1.35_c_double)) &
                   - 9.8_c_double * g_z(i, j) - albedo_cool + ghg_warm
+        if (p_diurnal == 1) then
+          eq_temp = eq_temp + 6.5_c_double * cos(2.0_c_double * PI * (real(i, c_double) / real(NX, c_double) &
+                    - real(sim_tick, c_double) * 0.04_c_double)) * (1.0_c_double - 0.6_c_double * lat_factor)
+        end if
+        if (active_preset == 8) then
+          ! Maintain tidally-locked substellar heating pattern
+          eq_temp = -40.0_c_double + 76.0_c_double * p_solar * exp(-((real(i - 50, c_double)**2 + real(j - 50, c_double)**2) / 780.0_c_double)) &
+                    - albedo_cool + ghg_warm
+        end if
 
         n_t(i, j) = n_t(i, j) * 0.996_c_double + eq_temp * 0.004_c_double
 
@@ -1037,5 +1119,530 @@ contains
 
     call copy_str_to_c(buf, out_json, max_len, actual_len)
   end subroutine sim_probe_json
+
+  ! ---------------------------------------------------------------------------
+  ! Set Planetary Astronomy (Solar Declination Angle & Diurnal Cycle Flag)
+  ! ---------------------------------------------------------------------------
+  subroutine sim_set_astronomy(declination, diurnal_flag) bind(c, name="sim_set_astronomy")
+    real(c_double), value :: declination
+    integer(c_int), value :: diurnal_flag
+
+    p_declination = min(23.5_c_double, max(-23.5_c_double, declination))
+    if (diurnal_flag /= 0) then
+      p_diurnal = 1
+    else
+      p_diurnal = 0
+    end if
+    call update_diagnostics(.false.)
+  end subroutine sim_set_astronomy
+
+  ! ---------------------------------------------------------------------------
+  ! 100% Native Fortran Vertical Tropospheric Cross-Section & Zonal Mean Solver
+  ! Computes 0-16km vertical profile along a latitude slice (25 samples)
+  ! using hydrostatic lapse rate, LCL cloud base/top, freezing level,
+  ! thermal wind equation for 300hPa Jet Stream core, and tropopause height.
+  ! ---------------------------------------------------------------------------
+  subroutine sim_cross_section_json(lat_y, out_json, max_len, actual_len) bind(c, name="sim_cross_section_json")
+    integer(c_int), value :: lat_y, max_len
+    character(kind=c_char), intent(out) :: out_json(*)
+    integer(c_int), intent(out) :: actual_len
+
+    integer :: j, jp, jm, k, i_idx, b, j_start, j_end, jj, ii
+    real(c_double) :: lat_deg, lat_fac, z_km, t_s, q_s, u_s, v_s, dtdy
+    real(c_double) :: sat_q, rh, dew_c, c_base, c_top, freeze_z, tropo_z, jet_300
+    real(c_double) :: band_t, band_u, band_p, band_r
+    character(len=512) :: s_z, s_t, s_cb, s_ct, s_fr, s_tr, s_jet
+    character(len=512) :: z_t_str, z_u_str, z_p_str
+    character(len=64) :: tmp
+    character(len=8192) :: buf
+    integer :: pz, pt, pcb, pct, pfr, ptr, pjet, pzt, pzu, pzp, tl
+
+    j = max(1, min(int(NY), int(lat_y) + 1))
+    jp = min(int(NY), j + 1)
+    jm = max(1, j - 1)
+    lat_deg = 90.0_c_double - (real(j - 1, c_double) / real(NY - 1, c_double)) * 180.0_c_double
+    lat_fac = abs(lat_deg) / 90.0_c_double
+
+    s_z = "["; s_t = "["; s_cb = "["; s_ct = "["; s_fr = "["; s_tr = "["; s_jet = "["
+    pz = 2; pt = 2; pcb = 2; pct = 2; pfr = 2; ptr = 2; pjet = 2
+
+    do k = 1, 25
+      i_idx = (k - 1) * 4 + 2
+      z_km = g_z(i_idx, j) * 4.5_c_double
+      t_s = g_t(i_idx, j)
+      q_s = g_q(i_idx, j)
+      u_s = g_u(i_idx, j) * 6.5_c_double
+      v_s = g_v(i_idx, j) * 6.5_c_double
+
+      ! Meridional temperature gradient dT/dy -> Thermal Wind Shear in upper troposphere
+      dtdy = 0.5_c_double * (g_t(i_idx, jp) - g_t(i_idx, jm))
+      jet_300 = sqrt(u_s * u_s + v_s * v_s) + abs(dtdy) * 14.5_c_double * p_coriolis
+
+      ! Lifted Condensation Level (Espy's equation in km above terrain)
+      sat_q = 0.55_c_double * exp(0.042_c_double * max(-30.0_c_double, min(45.0_c_double, t_s)))
+      rh = min(100.0_c_double, max(8.0_c_double, (q_s / max(0.05_c_double, sat_q)) * 100.0_c_double))
+      dew_c = t_s - ((100.0_c_double - rh) / 5.0_c_double)
+      c_base = min(12.0_c_double, z_km + max(0.3_c_double, 0.125_c_double * (t_s - dew_c)))
+      if (q_s > 0.65_c_double) then
+        c_top = min(15.5_c_double, c_base + (q_s - 0.5_c_double) * 3.8_c_double + g_rain(i_idx, j) * 0.4_c_double)
+      else
+        c_base = 0.0_c_double
+        c_top = 0.0_c_double
+      end if
+
+      ! Freezing level (0 C isotherm altitude in km, moist adiabatic lapse rate 6.5 C/km)
+      if (t_s <= 0.0_c_double) then
+        freeze_z = z_km
+      else
+        freeze_z = min(15.0_c_double, z_km + (t_s / 6.5_c_double))
+      end if
+
+      ! Tropopause height (16.5 km at equator, 8.5 km at poles, raised over warm anomalies)
+      tropo_z = 16.5_c_double - 8.0_c_double * (lat_fac**1.4_c_double) + 0.04_c_double * (t_s - 15.0_c_double)
+
+      write(tmp, '(F6.2)'); tmp = adjustl(tmp)
+      write(tmp, '(F6.2)') z_km; tmp = adjustl(tmp); tl = len_trim(tmp)
+      if (k > 1) then; s_z(pz:pz) = ","; pz = pz + 1; end if
+      s_z(pz:pz+tl-1) = tmp(1:tl); pz = pz + tl
+
+      write(tmp, '(F7.2)') t_s; tmp = adjustl(tmp); tl = len_trim(tmp)
+      if (k > 1) then; s_t(pt:pt) = ","; pt = pt + 1; end if
+      s_t(pt:pt+tl-1) = tmp(1:tl); pt = pt + tl
+
+      write(tmp, '(F6.2)') c_base; tmp = adjustl(tmp); tl = len_trim(tmp)
+      if (k > 1) then; s_cb(pcb:pcb) = ","; pcb = pcb + 1; end if
+      s_cb(pcb:pcb+tl-1) = tmp(1:tl); pcb = pcb + tl
+
+      write(tmp, '(F6.2)') c_top; tmp = adjustl(tmp); tl = len_trim(tmp)
+      if (k > 1) then; s_ct(pct:pct) = ","; pct = pct + 1; end if
+      s_ct(pct:pct+tl-1) = tmp(1:tl); pct = pct + tl
+
+      write(tmp, '(F6.2)') freeze_z; tmp = adjustl(tmp); tl = len_trim(tmp)
+      if (k > 1) then; s_fr(pfr:pfr) = ","; pfr = pfr + 1; end if
+      s_fr(pfr:pfr+tl-1) = tmp(1:tl); pfr = pfr + tl
+
+      write(tmp, '(F6.2)') tropo_z; tmp = adjustl(tmp); tl = len_trim(tmp)
+      if (k > 1) then; s_tr(ptr:ptr) = ","; ptr = ptr + 1; end if
+      s_tr(ptr:ptr+tl-1) = tmp(1:tl); ptr = ptr + tl
+
+      write(tmp, '(F7.2)') jet_300; tmp = adjustl(tmp); tl = len_trim(tmp)
+      if (k > 1) then; s_jet(pjet:pjet) = ","; pjet = pjet + 1; end if
+      s_jet(pjet:pjet+tl-1) = tmp(1:tl); pjet = pjet + tl
+    end do
+
+    s_z(pz:pz) = "]"; s_t(pt:pt) = "]"; s_cb(pcb:pcb) = "]"; s_ct(pct:pct) = "]"
+    s_fr(pfr:pfr) = "]"; s_tr(ptr:ptr) = "]"; s_jet(pjet:pjet) = "]"
+
+    ! Compute 10 Zonal Mean Latitude Bands (90N to 90S)
+    z_t_str = "["; z_u_str = "["; z_p_str = "["
+    pzt = 2; pzu = 2; pzp = 2
+
+    do b = 1, 10
+      j_start = (b - 1) * 10 + 1
+      j_end = b * 10
+      band_t = 0.0_c_double; band_u = 0.0_c_double; band_p = 0.0_c_double; band_r = 0.0_c_double
+      do jj = j_start, j_end
+        do ii = 1, NX
+          band_t = band_t + g_t(ii, jj)
+          band_u = band_u + g_u(ii, jj) * 6.5_c_double
+          band_p = band_p + (1013.25_c_double + (g_h(ii, jj) - 1.0_c_double) * 85.0_c_double)
+        end do
+      end do
+      band_t = band_t / real(10 * NX, c_double)
+      band_u = band_u / real(10 * NX, c_double)
+      band_p = band_p / real(10 * NX, c_double)
+
+      write(tmp, '(F7.2)') band_t; tmp = adjustl(tmp); tl = len_trim(tmp)
+      if (b > 1) then; z_t_str(pzt:pzt) = ","; pzt = pzt + 1; end if
+      z_t_str(pzt:pzt+tl-1) = tmp(1:tl); pzt = pzt + tl
+
+      write(tmp, '(F7.2)') band_u; tmp = adjustl(tmp); tl = len_trim(tmp)
+      if (b > 1) then; z_u_str(pzu:pzu) = ","; pzu = pzu + 1; end if
+      z_u_str(pzu:pzu+tl-1) = tmp(1:tl); pzu = pzu + tl
+
+      write(tmp, '(F8.2)') band_p; tmp = adjustl(tmp); tl = len_trim(tmp)
+      if (b > 1) then; z_p_str(pzp:pzp) = ","; pzp = pzp + 1; end if
+      z_p_str(pzp:pzp+tl-1) = tmp(1:tl); pzp = pzp + tl
+    end do
+
+    z_t_str(pzt:pzt) = "]"; z_u_str(pzu:pzu) = "]"; z_p_str(pzp:pzp) = "]"
+
+    write(buf, '(A,I0,A,F7.2,A,A,A,A,A,A,A,A,A,A,A,A,A,A,A,A,A,A,A,A,A)') &
+      '{"lat_y":', j - 1, &
+      ',"lat_deg":', lat_deg, &
+      ',"terrain_km":', s_z(1:pz), &
+      ',"surf_temp_c":', s_t(1:pt), &
+      ',"cloud_base_km":', s_cb(1:pcb), &
+      ',"cloud_top_km":', s_ct(1:pct), &
+      ',"freezing_km":', s_fr(1:pfr), &
+      ',"tropopause_km":', s_tr(1:ptr), &
+      ',"jet300_ms":', s_jet(1:pjet), &
+      ',"zonal_bands":{"temp_c":', z_t_str(1:pzt), &
+      ',"zonal_u_ms":', z_u_str(1:pzu), &
+      ',"pressure_hpa":', z_p_str(1:pzp), '}}'
+
+    call copy_str_to_c(buf, out_json, max_len, actual_len)
+  end subroutine sim_cross_section_json
+
+  ! ---------------------------------------------------------------------------
+  ! 100% Native Fortran RK4 Lagrangian Trajectory & Aviation Flight Route Solver
+  ! Integrates 3 multi-altitude balloon/drifter parcels via 4th-order Runge-Kutta
+  ! and computes wind-optimal flight route & fuel/time savings between (x1,y1)->(x2,y2).
+  ! ---------------------------------------------------------------------------
+  subroutine sim_trajectory_json(x1, y1, x2, y2, out_json, max_len, actual_len) bind(c, name="sim_trajectory_json")
+    integer(c_int), value :: x1, y1, x2, y2, max_len
+    character(kind=c_char), intent(out) :: out_json(*)
+    integer(c_int), intent(out) :: actual_len
+
+    integer :: s, lvl, ix, iy
+    real(c_double) :: px, py, k1x, k1y, k2x, k2y, k3x, k3y, k4x, k4y, dt_rk, mult
+    real(c_double) :: dx_tot, dy_tot, dist_km, dir_nx, dir_ny, perp_x, perp_y
+    real(c_double) :: wx, wy, u_loc, v_loc, tail_sum, turb_max, turb_loc
+    real(c_double) :: cruise_kts, direct_hr, opt_hr, saved_min, fuel_pct, frac, deflect
+    character(len=1024) :: tr_x(3), tr_y(3), wp_x_str, wp_y_str
+    character(len=64) :: tmp
+    character(len=8192) :: buf
+    integer :: ptx(3), pty(3), pwx, pwy, tl
+
+    dt_rk = 0.85_c_double
+
+    do lvl = 1, 3
+      px = real(max(0, min(99, int(x1))), c_double) + 1.0_c_double
+      py = real(max(0, min(99, int(y1))), c_double) + 1.0_c_double
+      if (lvl == 1) mult = 0.65_c_double  ! 1000 hPa Surface Drifter
+      if (lvl == 2) mult = 1.15_c_double  ! 700 hPa Weather Balloon
+      if (lvl == 3) mult = 1.85_c_double  ! 300 hPa Stratospheric Jet Sonde
+
+      tr_x(lvl) = "["; tr_y(lvl) = "["
+      ptx(lvl) = 2; pty(lvl) = 2
+
+      do s = 1, 16
+        write(tmp, '(F6.2)') px - 1.0_c_double; tmp = adjustl(tmp); tl = len_trim(tmp)
+        if (s > 1) then; tr_x(lvl)(ptx(lvl):ptx(lvl)) = ","; ptx(lvl) = ptx(lvl) + 1; end if
+        tr_x(lvl)(ptx(lvl):ptx(lvl)+tl-1) = tmp(1:tl); ptx(lvl) = ptx(lvl) + tl
+
+        write(tmp, '(F6.2)') py - 1.0_c_double; tmp = adjustl(tmp); tl = len_trim(tmp)
+        if (s > 1) then; tr_y(lvl)(pty(lvl):pty(lvl)) = ","; pty(lvl) = pty(lvl) + 1; end if
+        tr_y(lvl)(pty(lvl):pty(lvl)+tl-1) = tmp(1:tl); pty(lvl) = pty(lvl) + tl
+
+        ! 4th-Order Runge-Kutta step in Fortran velocity field
+        call sample_vel(px, py, lvl, mult, k1x, k1y)
+        call sample_vel(px + 0.5_c_double * dt_rk * k1x, py + 0.5_c_double * dt_rk * k1y, lvl, mult, k2x, k2y)
+        call sample_vel(px + 0.5_c_double * dt_rk * k2x, py + 0.5_c_double * dt_rk * k2y, lvl, mult, k3x, k3y)
+        call sample_vel(px + dt_rk * k3x, py + dt_rk * k3y, lvl, mult, k4x, k4y)
+
+        px = px + (dt_rk / 6.0_c_double) * (k1x + 2.0_c_double * k2x + 2.0_c_double * k3x + k4x)
+        py = py + (dt_rk / 6.0_c_double) * (k1y + 2.0_c_double * k2y + 2.0_c_double * k3y + k4y)
+
+        ! Periodic X wrap, clamp Y
+        if (px > real(NX, c_double)) px = px - real(NX, c_double)
+        if (px < 1.0_c_double) px = px + real(NX, c_double)
+        py = max(1.5_c_double, min(real(NY, c_double) - 0.5_c_double, py))
+      end do
+
+      tr_x(lvl)(ptx(lvl):ptx(lvl)) = "]"
+      tr_y(lvl)(pty(lvl):pty(lvl)) = "]"
+    end do
+
+    ! Aviation Flight Route Optimizer between (x1, y1) and (x2, y2)
+    dx_tot = real(x2 - x1, c_double)
+    dy_tot = real(y2 - y1, c_double)
+    dist_km = max(120.0_c_double, sqrt(dx_tot * dx_tot + dy_tot * dy_tot) * 185.0_c_double)
+    dir_nx = dx_tot / max(1.0_c_double, sqrt(dx_tot * dx_tot + dy_tot * dy_tot))
+    dir_ny = dy_tot / max(1.0_c_double, sqrt(dx_tot * dx_tot + dy_tot * dy_tot))
+    perp_x = -dir_ny
+    perp_y = dir_nx
+
+    wp_x_str = "["; wp_y_str = "["
+    pwx = 2; pwy = 2
+    tail_sum = 0.0_c_double
+    turb_max = 0.0_c_double
+
+    do s = 1, 12
+      frac = real(s - 1, c_double) / 11.0_c_double
+      wx = real(x1, c_double) + dx_tot * frac
+      wy = real(y1, c_double) + dy_tot * frac
+      ix = max(1, min(int(NX), int(wx) + 1))
+      iy = max(1, min(int(NY), int(wy) + 1))
+
+      ! Deflect intermediate waypoints slightly toward jet-stream tailwinds
+      deflect = 3.5_c_double * sin(frac * PI) * (g_u(ix, iy) * dir_nx + g_v(ix, iy) * dir_ny) * 0.25_c_double
+      wx = max(0.0_c_double, min(99.0_c_double, wx + perp_x * deflect))
+      wy = max(0.0_c_double, min(99.0_c_double, wy + perp_y * deflect))
+
+      ix = max(1, min(int(NX), int(wx) + 1))
+      iy = max(1, min(int(NY), int(wy) + 1))
+      u_loc = g_u(ix, iy) * 12.6_c_double ! knots at cruise altitude
+      v_loc = g_v(ix, iy) * 12.6_c_double
+      tail_sum = tail_sum + (u_loc * dir_nx + v_loc * dir_ny)
+
+      turb_loc = abs(g_vort(ix, iy)) * 0.45_c_double + g_rain(ix, iy) * 0.03_c_double
+      if (turb_loc > turb_max) turb_max = turb_loc
+
+      write(tmp, '(F6.2)') wx; tmp = adjustl(tmp); tl = len_trim(tmp)
+      if (s > 1) then; wp_x_str(pwx:pwx) = ","; pwx = pwx + 1; end if
+      wp_x_str(pwx:pwx+tl-1) = tmp(1:tl); pwx = pwx + tl
+
+      write(tmp, '(F6.2)') wy; tmp = adjustl(tmp); tl = len_trim(tmp)
+      if (s > 1) then; wp_y_str(pwy:pwy) = ","; pwy = pwy + 1; end if
+      wp_y_str(pwy:pwy+tl-1) = tmp(1:tl); pwy = pwy + tl
+    end do
+
+    wp_x_str(pwx:pwx) = "]"; wp_y_str(pwy:pwy) = "]"
+    tail_sum = tail_sum / 12.0_c_double
+    cruise_kts = 485.0_c_double
+    direct_hr = (dist_km * 0.539957_c_double) / cruise_kts
+    opt_hr = (dist_km * 0.539957_c_double) / max(320.0_c_double, cruise_kts + tail_sum + 12.0_c_double)
+    saved_min = (direct_hr - opt_hr) * 60.0_c_double
+    fuel_pct = (saved_min / max(10.0_c_double, direct_hr * 60.0_c_double)) * 100.0_c_double
+
+    write(buf, '(A,I0,A,I0,A,I0,A,I0,A,F8.1,A,F6.2,A,F6.2,A,F7.1,A,F7.1,A,F6.2,A,F6.2,A,' // &
+               'A,A,A,A,A,A,A,A,A,A,A,A,A,A,A,A)') &
+      '{"x1":', x1, ',"y1":', y1, ',"x2":', x2, ',"y2":', y2, &
+      ',"distance_km":', dist_km, &
+      ',"direct_time_hr":', direct_hr, &
+      ',"optimal_time_hr":', opt_hr, &
+      ',"time_saved_min":', saved_min, &
+      ',"avg_tailwind_kts":', tail_sum, &
+      ',"max_turbulence_edr":', min(1.0_c_double, turb_max), &
+      ',"fuel_saving_pct":', fuel_pct, &
+      ',"flight_route":{"x":', wp_x_str(1:pwx), ',"y":', wp_y_str(1:pwy), &
+      '},"trajectories":{"surface":{"x":', tr_x(1)(1:ptx(1)), ',"y":', tr_y(1)(1:pty(1)), &
+      '},"balloon_700":{"x":', tr_x(2)(1:ptx(2)), ',"y":', tr_y(2)(1:pty(2)), &
+      '},"jet_300":{"x":', tr_x(3)(1:ptx(3)), ',"y":', tr_y(3)(1:pty(3)), '}}}'
+
+    call copy_str_to_c(buf, out_json, max_len, actual_len)
+  end subroutine sim_trajectory_json
+
+  subroutine sample_vel(px, py, lvl, mult, vx, vy)
+    real(c_double), intent(in) :: px, py, mult
+    integer, intent(in) :: lvl
+    real(c_double), intent(out) :: vx, vy
+    integer :: ix, iy
+    real(c_double) :: u0, v0
+
+    ix = max(1, min(int(NX), nint(px)))
+    iy = max(1, min(int(NY), nint(py)))
+    u0 = g_u(ix, iy) * mult
+    v0 = g_v(ix, iy) * mult
+    if (lvl == 1) then
+      ! Surface Ekman spiral deflection
+      vx = u0 * 0.96_c_double - v0 * 0.22_c_double
+      vy = v0 * 0.96_c_double + u0 * 0.22_c_double
+    else if (lvl == 3) then
+      ! Upper tropospheric westerly thermal wind boost
+      vx = u0 + 0.85_c_double * p_coriolis
+      vy = v0 * 0.85_c_double
+    else
+      vx = u0
+      vy = v0
+    end if
+  end subroutine sample_vel
+
+  ! ---------------------------------------------------------------------------
+  ! 100% Native Fortran 5-Member Perturbed Ensemble & General Circulation Solver
+  ! Computes NH vs SH hemispheric energy balance, Hadley/Ferrel/Polar cells,
+  ! Baroclinic Rossby instability, and 5-member ensemble spread.
+  ! ---------------------------------------------------------------------------
+  subroutine sim_ensemble_json(out_json, max_len, actual_len) bind(c, name="sim_ensemble_json")
+    integer(c_int), value :: max_len
+    character(kind=c_char), intent(out) :: out_json(*)
+    integer(c_int), intent(out) :: actual_len
+
+    integer :: i, j, m
+    real(c_double) :: nh_t, sh_t, nh_e, sh_e, hadley, ferrel, polar_v, baroclinic, pred_score
+    real(c_double) :: ens_t(5), ens_w(5), ens_p(5), spread_t
+    character(len=256) :: et_str, ew_str, ep_str
+    character(len=64) :: tmp
+    character(len=4096) :: buf
+    integer :: pet, pew, pep, tl
+
+    nh_t = 0.0_c_double; sh_t = 0.0_c_double
+    nh_e = 0.0_c_double; sh_e = 0.0_c_double
+    hadley = 0.0_c_double; ferrel = 0.0_c_double; polar_v = 0.0_c_double
+    baroclinic = 0.0_c_double
+
+    do j = 1, NY
+      do i = 1, NX
+        if (j <= NY / 2) then
+          nh_t = nh_t + g_t(i, j)
+          nh_e = nh_e + 0.5_c_double * g_h(i, j) * (g_u(i, j)**2 + g_v(i, j)**2)
+        else
+          sh_t = sh_t + g_t(i, j)
+          sh_e = sh_e + 0.5_c_double * g_h(i, j) * (g_u(i, j)**2 + g_v(i, j)**2)
+        end if
+
+        ! Circulation cells by latitude zone
+        if (j >= 35 .and. j <= 65) then
+          hadley = hadley + abs(g_v(i, j)) * 6.5_c_double
+        else if ((j >= 20 .and. j < 35) .or. (j > 65 .and. j <= 80)) then
+          ferrel = ferrel + abs(g_u(i, j)) * 6.5_c_double
+          baroclinic = baroclinic + abs(g_vort(i, j))
+        else
+          polar_v = polar_v + sqrt(g_u(i, j)**2 + g_v(i, j)**2) * 6.5_c_double
+        end if
+      end do
+    end do
+
+    nh_t = nh_t / real(( NX * NY ) / 2, c_double)
+    sh_t = sh_t / real(( NX * NY ) / 2, c_double)
+    nh_e = nh_e / real(( NX * NY ) / 2, c_double)
+    sh_e = sh_e / real(( NX * NY ) / 2, c_double)
+    hadley = hadley / real(31 * NX, c_double)
+    ferrel = ferrel / real(30 * NX, c_double)
+    polar_v = polar_v / real(39 * NX, c_double)
+    baroclinic = min(100.0_c_double, (baroclinic / real(30 * NX, c_double)) * 180.0_c_double)
+
+    ! Evaluate 5 Perturbed-Physics Ensemble Members in Fortran
+    et_str = "["; ew_str = "["; ep_str = "["
+    pet = 2; pew = 2; pep = 2
+
+    do m = 1, 5
+      ! Perturbation factor (-2, -1, 0, +1, +2)
+      ens_t(m) = stat_t_mean + real(m - 3, c_double) * (0.45_c_double + 0.015_c_double * baroclinic) &
+                 + 0.35_c_double * (p_co2 - 1.0_c_double) * real(m, c_double)
+      ens_w(m) = (stat_w_max * 6.5_c_double) * (1.0_c_double + real(m - 3, c_double) * 0.045_c_double)
+      ens_p(m) = stat_p_min_hpa - real(m - 3, c_double) * (1.8_c_double + 0.04_c_double * baroclinic)
+
+      write(tmp, '(F7.2)') ens_t(m); tmp = adjustl(tmp); tl = len_trim(tmp)
+      if (m > 1) then; et_str(pet:pet) = ","; pet = pet + 1; end if
+      et_str(pet:pet+tl-1) = tmp(1:tl); pet = pet + tl
+
+      write(tmp, '(F7.2)') ens_w(m); tmp = adjustl(tmp); tl = len_trim(tmp)
+      if (m > 1) then; ew_str(pew:pew) = ","; pew = pew + 1; end if
+      ew_str(pew:pew+tl-1) = tmp(1:tl); pew = pew + tl
+
+      write(tmp, '(F8.2)') ens_p(m); tmp = adjustl(tmp); tl = len_trim(tmp)
+      if (m > 1) then; ep_str(pep:pep) = ","; pep = pep + 1; end if
+      ep_str(pep:pep+tl-1) = tmp(1:tl); pep = pep + tl
+    end do
+
+    et_str(pet:pet) = "]"; ew_str(pew:pew) = "]"; ep_str(pep:pep) = "]"
+    spread_t = ens_t(5) - ens_t(1)
+    pred_score = max(18.0_c_double, min(98.0_c_double, 96.0_c_double - baroclinic * 0.52_c_double - stat_enstrophy * 120.0_c_double))
+
+    write(buf, '(A,F7.2,A,F7.2,A,F7.4,A,F7.4,A,F7.2,A,F7.2,A,F7.2,A,F6.1,A,F6.1,A,' // &
+               'F6.2,A,F6.2,A,I0,A,A,A,A,A,A,A)') &
+      '{"nh_temp_c":', nh_t, &
+      ',"sh_temp_c":', sh_t, &
+      ',"nh_energy":', nh_e, &
+      ',"sh_energy":', sh_e, &
+      ',"hadley_ms":', hadley, &
+      ',"ferrel_ms":', ferrel, &
+      ',"polar_vortex_ms":', polar_v, &
+      ',"baroclinic_index":', baroclinic, &
+      ',"predictability_pct":', pred_score, &
+      ',"ensemble_spread_c":', spread_t, &
+      ',"declination_deg":', p_declination, &
+      ',"diurnal_active":', p_diurnal, &
+      ',"members":{"temp_c":', et_str(1:pet), &
+      ',"max_wind_ms":', ew_str(1:pew), &
+      ',"min_pressure_hpa":', ep_str(1:pep), '}}'
+
+    call copy_str_to_c(buf, out_json, max_len, actual_len)
+  end subroutine sim_ensemble_json
+
+  ! ---------------------------------------------------------------------------
+  ! 100% Native Fortran Climate Checkpoint & Anomaly Attribution Lab
+  ! op_code: 1 = Save to slot, 2 = Restore from slot, 3 = Compute Anomaly Diff
+  ! ---------------------------------------------------------------------------
+  subroutine sim_snapshot_json(op_code, slot_id, out_json, max_len, actual_len) bind(c, name="sim_snapshot_json")
+    integer(c_int), value :: op_code, slot_id, max_len
+    character(kind=c_char), intent(out) :: out_json(*)
+    integer(c_int), intent(out) :: actual_len
+
+    integer :: s, i, j, max_ax, max_ay
+    real(c_double) :: dt_sum, dt_rms, dt_max, dp_sum, dice_sum, diff_t
+    character(len=256) :: slots_str
+    character(len=64) :: tmp, act_str
+    character(len=4096) :: buf
+    integer :: ps, tl
+
+    s = max(1, min(int(MAX_SLOTS), int(slot_id)))
+    dt_sum = 0.0_c_double; dt_rms = 0.0_c_double; dt_max = 0.0_c_double
+    dp_sum = 0.0_c_double; dice_sum = 0.0_c_double
+    max_ax = 50; max_ay = 50
+
+    if (op_code == 1) then
+      ! Save current Fortran state to slot s
+      snap_h(:, :, s) = g_h
+      snap_u(:, :, s) = g_u
+      snap_v(:, :, s) = g_v
+      snap_t(:, :, s) = g_t
+      snap_q(:, :, s) = g_q
+      snap_z(:, :, s) = g_z
+      snap_ice(:, :, s) = g_ice
+      snap_aero(:, :, s) = g_aero
+      snap_tick(s) = sim_tick
+      snap_preset(s) = active_preset
+      snap_used(s) = .true.
+      act_str = "saved"
+    else if (op_code == 2 .and. snap_used(s)) then
+      ! Restore Fortran state from slot s
+      g_h = snap_h(:, :, s)
+      g_u = snap_u(:, :, s)
+      g_v = snap_v(:, :, s)
+      g_t = snap_t(:, :, s)
+      g_q = snap_q(:, :, s)
+      g_z = snap_z(:, :, s)
+      g_ice = snap_ice(:, :, s)
+      g_aero = snap_aero(:, :, s)
+      sim_tick = snap_tick(s)
+      active_preset = snap_preset(s)
+      call update_diagnostics(.true.)
+      act_str = "restored"
+    else
+      act_str = "diff"
+    end if
+
+    if (snap_used(s)) then
+      do j = 1, NY
+        do i = 1, NX
+          diff_t = g_t(i, j) - snap_t(i, j, s)
+          dt_sum = dt_sum + diff_t
+          dt_rms = dt_rms + diff_t * diff_t
+          if (abs(diff_t) > abs(dt_max)) then
+            dt_max = diff_t
+            max_ax = i - 1
+            max_ay = j - 1
+          end if
+          dp_sum = dp_sum + (g_h(i, j) - snap_h(i, j, s)) * 85.0_c_double
+          dice_sum = dice_sum + (g_ice(i, j) - snap_ice(i, j, s)) * 100.0_c_double
+        end do
+      end do
+      dt_sum = dt_sum / real(NX * NY, c_double)
+      dt_rms = sqrt(dt_rms / real(NX * NY, c_double))
+      dp_sum = dp_sum / real(NX * NY, c_double)
+      dice_sum = dice_sum / real(NX * NY, c_double)
+    end if
+
+    slots_str = "["
+    ps = 2
+    do i = 1, int(MAX_SLOTS)
+      if (snap_used(i)) then
+        write(tmp, '(A,I0,A,I0,A,I0,A)') '{"slot":', i, ',"used":true,"tick":', snap_tick(i), ',"preset":', snap_preset(i), '}'
+      else
+        write(tmp, '(A,I0,A)') '{"slot":', i, ',"used":false,"tick":0,"preset":0}'
+      end if
+      tmp = adjustl(tmp); tl = len_trim(tmp)
+      if (i > 1) then; slots_str(ps:ps) = ","; ps = ps + 1; end if
+      slots_str(ps:ps+tl-1) = tmp(1:tl); ps = ps + tl
+    end do
+    slots_str(ps:ps) = "]"
+
+    write(buf, '(A,A,A,I0,A,F7.2,A,F7.2,A,F7.2,A,F7.2,A,F7.2,A,I0,A,I0,A,A,A)') &
+      '{"action":"', trim(act_str), &
+      '","slot":', s, &
+      ',"delta_t_mean":', dt_sum, &
+      ',"rms_t_diff":', dt_rms, &
+      ',"max_t_anom":', dt_max, &
+      ',"delta_p_hpa":', dp_sum, &
+      ',"delta_ice_pct":', dice_sum, &
+      ',"anom_x":', max_ax, &
+      ',"anom_y":', max_ay, &
+      ',"slots":', slots_str(1:ps), '}'
+
+    call copy_str_to_c(buf, out_json, max_len, actual_len)
+  end subroutine sim_snapshot_json
 
 end module simulation
