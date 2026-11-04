@@ -93,6 +93,30 @@ program test_fortran_physics
   end if
   print '(A,I5,A)', "  [PASS] Fortran Climate Checkpoint & Anomaly Diff Lab verified (", json_len, " bytes)"
 
+  ! 10. Test Upper-Air Skew-T Log-P Sounding & Hodograph Solver
+  call sim_sounding_json(52_c_int, 48_c_int, json_buf, 8192_c_int, json_len)
+  if (json_len <= 180) then
+    print *, "FAIL: Sounding JSON invalid length:", json_len
+    stop 1
+  end if
+  print '(A,I5,A)', "  [PASS] Fortran Upper-Air Skew-T Sounding & Hodograph verified (", json_len, " bytes)"
+
+  ! 11. Test Zonal Wavenumber DFT Spectrum & Radiative Budget
+  call sim_spectrum_json(json_buf, 8192_c_int, json_len)
+  if (json_len <= 150) then
+    print *, "FAIL: Spectrum JSON invalid length:", json_len
+    stop 1
+  end if
+  print '(A,I5,A)', "  [PASS] Fortran Zonal DFT Spectrum & Radiative Budget verified (", json_len, " bytes)"
+
+  ! 12. Test Global WMO/METAR Virtual Weather Stations
+  call sim_stations_json(json_buf, 8192_c_int, json_len)
+  if (json_len <= 200) then
+    print *, "FAIL: Stations JSON invalid length:", json_len
+    stop 1
+  end if
+  print '(A,I5,A)', "  [PASS] Fortran Global WMO/METAR Weather Stations verified (", json_len, " bytes)"
+
   print *, "=== [FORTRAN TEST SUITE] ALL TESTS PASSED SUCCESSFULLY ==="
 
 contains

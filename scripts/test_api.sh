@@ -91,4 +91,29 @@ curl -sf "${BASE_URL}/api/snapshot?op=1&slot=2" | grep -q '"action":"saved"'
 curl -sf "${BASE_URL}/api/snapshot?op=3&slot=2" | grep -q '"action":"diff"'
 curl -sf "${BASE_URL}/api/snapshot?op=2&slot=2" | grep -q '"action":"restored"'
 
+echo "11. Verifying Fortran Upper-Air Skew-T Sounding (/api/sounding)..."
+curl -sf "${BASE_URL}/api/sounding?x=52&y=48" | python3 -c "
+import sys, json
+d = json.load(sys.stdin)
+assert len(d['levels']['p_hpa']) == 10 and len(d['levels']['t_env_c']) == 10
+assert len(d['levels']['t_parcel_c']) == 10 and len(d['levels']['u_kts']) == 10
+assert 'lcl_km' in d and 'srh_m2s2' in d and 'stp_index' in d
+"
+
+echo "12. Verifying Fortran Zonal Wavenumber DFT & Energy Budget (/api/spectrum)..."
+curl -sf "${BASE_URL}/api/spectrum" | python3 -c "
+import sys, json
+d = json.load(sys.stdin)
+assert len(d['wavenumbers']['ke']) == 12 and len(d['wavenumbers']['temp_amp']) == 12
+assert 'sw_incoming_wm2' in d and 'net_imbalance_wm2' in d
+"
+
+echo "13. Verifying Fortran Global WMO/METAR Weather Stations (/api/stations)..."
+curl -sf "${BASE_URL}/api/stations" | python3 -c "
+import sys, json
+d = json.load(sys.stdin)
+assert len(d['stations']) == 8
+assert 'metar' in d['stations'][0] and 'icao' in d['stations'][0]
+"
+
 echo "=== [API & SECURITY TEST SUITE] ALL CHECKS PASSED ==="

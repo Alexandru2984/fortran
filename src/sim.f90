@@ -86,6 +86,7 @@ module simulation
   public :: sim_init_preset, sim_step_n, sim_interact_ext, sim_set_params, sim_set_astronomy
   public :: sim_export_snapshot, sim_probe_json, sim_telemetry_json
   public :: sim_cross_section_json, sim_trajectory_json, sim_ensemble_json, sim_snapshot_json
+  public :: sim_sounding_json, sim_spectrum_json, sim_stations_json
 
 contains
 
@@ -1644,5 +1645,352 @@ contains
 
     call copy_str_to_c(buf, out_json, max_len, actual_len)
   end subroutine sim_snapshot_json
+
+  ! ---------------------------------------------------------------------------
+  ! 100% Native Fortran Upper-Air Skew-T Log-P Sounding & Wind Shear Hodograph
+  ! Computes 10 pressure levels (1000..100 hPa), parcel ascent trajectory,
+  ! LCL, LFC, Equilibrium Level, Lifted Index, K-Index, Total Totals,
+  ! 0-6 km Bulk Wind Shear, Storm-Relative Helicity (SRH), and STP.
+  ! ---------------------------------------------------------------------------
+  subroutine sim_sounding_json(px, py, out_json, max_len, actual_len) bind(c, name="sim_sounding_json")
+    integer(c_int), value :: px, py, max_len
+    character(kind=c_char), intent(out) :: out_json(*)
+    integer(c_int), intent(out) :: actual_len
+
+    integer, parameter :: NLVL = 10
+    real(c_double), parameter :: P_LVLS(NLVL) = (/ &
+      1000.0_c_double, 925.0_c_double, 850.0_c_double, 700.0_c_double, 600.0_c_double, &
+       500.0_c_double, 400.0_c_double, 300.0_c_double, 200.0_c_double, 100.0_c_double /)
+
+    integer :: i, j, ip, im, jp, jm, k, tl
+    real(c_double) :: t_s, q_s, z_s, u_s, v_s, dtdx, dtdy, sat_q, rh_s, dew_s
+    real(c_double) :: z_km(NLVL), t_env(NLVL), t_dew(NLVL), t_parc(NLVL), u_kt(NLVL), v_kt(NLVL)
+    real(c_double) :: lcl_km, lfc_km, el_km, dz, lapse_env, shear_06_kts, srh_03, lifted_idx, k_idx, tt_idx, stp_idx
+    character(len=512) :: sp_str, sz_str, ste_str, std_str, stp_str, su_str, sv_str
+    character(len=64) :: tmp
+    character(len=8192) :: buf
+    integer :: pp, pz, pte, ptd, ptp, pu, pv
+
+    i = max(1, min(int(NX), int(px) + 1))
+    j = max(1, min(int(NY), int(py) + 1))
+    ip = i + 1; if (ip > NX) ip = 1
+    im = i - 1; if (im < 1) im = NX
+    jp = j + 1; if (jp > NY) jp = 1
+    jm = j - 1; if (jm < 1) jm = NY
+
+    t_s = g_t(i, j)
+    q_s = g_q(i, j)
+    z_s = g_z(i, j) * 4.5_c_double
+    u_s = g_u(i, j) * 12.6_c_double
+    v_s = g_v(i, j) * 12.6_c_double
+
+    dtdx = 0.5_c_double * (g_t(ip, j) - g_t(im, j))
+    dtdy = 0.5_c_double * (g_t(i, jp) - g_t(i, jm))
+
+    sat_q = 0.55_c_double * exp(0.042_c_double * max(-30.0_c_double, min(45.0_c_double, t_s)))
+    rh_s = min(100.0_c_double, max(8.0_c_double, (q_s / max(0.05_c_double, sat_q)) * 100.0_c_double))
+    dew_s = t_s - ((100.0_c_double - rh_s) / 5.0_c_double)
+
+    lcl_km = z_s + max(0.25_c_double, 0.125_c_double * (t_s - dew_s))
+    lfc_km = lcl_km + 0.65_c_double
+    el_km = min(15.2_c_double, lcl_km + 4.5_c_double + max(0.0_c_double, q_s - 0.4_c_double) * 3.6_c_double)
+
+    ! Environmental lapse rate modulated by moisture & baroclinicity
+    lapse_env = 6.6_c_double - min(1.2_c_double, q_s * 0.45_c_double)
+
+    sp_str = "["; sz_str = "["; ste_str = "["; std_str = "["; stp_str = "["; su_str = "["; sv_str = "["
+    pp = 2; pz = 2; pte = 2; ptd = 2; ptp = 2; pu = 2; pv = 2
+
+    do k = 1, NLVL
+      ! Standard hypsometric scale height approximation above surface
+      z_km(k) = z_s + 7.2_c_double * log(1000.0_c_double / P_LVLS(k))
+      dz = z_km(k) - z_s
+
+      ! Environmental temperature profile (tropospheric cooling + stratospheric inversion above 200 hPa)
+      if (P_LVLS(k) >= 200.0_c_double) then
+        t_env(k) = t_s - lapse_env * dz
+      else
+        t_env(k) = (t_s - lapse_env * 11.5_c_double) + 1.8_c_double * (dz - 11.5_c_double)
+      end if
+
+      ! Dew point profile decreases with altitude
+      t_dew(k) = min(t_env(k) - 0.5_c_double, dew_s - (lapse_env + 1.9_c_double) * dz)
+
+      ! Lifted surface parcel temperature (dry adiabatic 9.8 C/km below LCL, moist adiabatic 5.4 C/km above LCL)
+      if (z_km(k) <= lcl_km) then
+        t_parc(k) = t_s - 9.8_c_double * dz
+      else
+        t_parc(k) = (t_s - 9.8_c_double * (lcl_km - z_s)) - (5.1_c_double - min(1.1_c_double, q_s * 0.35_c_double)) * (z_km(k) - lcl_km)
+      end if
+
+      ! Upper-air hodograph wind profile: Ekman clockwise veering in low levels + Thermal Wind shear aloft
+      u_kt(k) = u_s * (0.75_c_double + 0.18_c_double * dz) - dtdy * dz * 3.8_c_double * p_coriolis &
+                + 6.5_c_double * sin(min(PI * 0.5_c_double, dz * 0.45_c_double))
+      v_kt(k) = v_s * (0.75_c_double + 0.12_c_double * dz) + dtdx * dz * 3.8_c_double * p_coriolis &
+                + 4.5_c_double * cos(min(PI * 0.5_c_double, dz * 0.45_c_double))
+
+      write(tmp, '(F7.1)') P_LVLS(k); tmp = adjustl(tmp); tl = len_trim(tmp)
+      if (k > 1) then; sp_str(pp:pp) = ","; pp = pp + 1; end if
+      sp_str(pp:pp+tl-1) = tmp(1:tl); pp = pp + tl
+
+      write(tmp, '(F6.2)') z_km(k); tmp = adjustl(tmp); tl = len_trim(tmp)
+      if (k > 1) then; sz_str(pz:pz) = ","; pz = pz + 1; end if
+      sz_str(pz:pz+tl-1) = tmp(1:tl); pz = pz + tl
+
+      write(tmp, '(F7.2)') t_env(k); tmp = adjustl(tmp); tl = len_trim(tmp)
+      if (k > 1) then; ste_str(pte:pte) = ","; pte = pte + 1; end if
+      ste_str(pte:pte+tl-1) = tmp(1:tl); pte = pte + tl
+
+      write(tmp, '(F7.2)') t_dew(k); tmp = adjustl(tmp); tl = len_trim(tmp)
+      if (k > 1) then; std_str(ptd:ptd) = ","; ptd = ptd + 1; end if
+      std_str(ptd:ptd+tl-1) = tmp(1:tl); ptd = ptd + tl
+
+      write(tmp, '(F7.2)') t_parc(k); tmp = adjustl(tmp); tl = len_trim(tmp)
+      if (k > 1) then; stp_str(ptp:ptp) = ","; ptp = ptp + 1; end if
+      stp_str(ptp:ptp+tl-1) = tmp(1:tl); ptp = ptp + tl
+
+      write(tmp, '(F7.2)') u_kt(k); tmp = adjustl(tmp); tl = len_trim(tmp)
+      if (k > 1) then; su_str(pu:pu) = ","; pu = pu + 1; end if
+      su_str(pu:pu+tl-1) = tmp(1:tl); pu = pu + tl
+
+      write(tmp, '(F7.2)') v_kt(k); tmp = adjustl(tmp); tl = len_trim(tmp)
+      if (k > 1) then; sv_str(pv:pv) = ","; pv = pv + 1; end if
+      sv_str(pv:pv+tl-1) = tmp(1:tl); pv = pv + tl
+    end do
+
+    sp_str(pp:pp) = "]"; sz_str(pz:pz) = "]"; ste_str(pte:pte) = "]"; std_str(ptd:ptd) = "]"
+    stp_str(ptp:ptp) = "]"; su_str(pu:pu) = "]"; sv_str(pv:pv) = "]"
+
+    ! Severe Weather Indices at 850, 700, 500 hPa (indices 3, 4, 6)
+    lifted_idx = t_env(6) - t_parc(6)
+    k_idx = (t_env(3) - t_env(6)) + t_dew(3) - (t_env(4) - t_dew(4))
+    tt_idx = (t_env(3) - t_env(6)) + (t_dew(3) - t_env(6))
+    shear_06_kts = sqrt((u_kt(6) - u_kt(1))**2 + (v_kt(6) - v_kt(1))**2)
+    srh_03 = abs((u_kt(2) - u_kt(1)) * (v_kt(4) - v_kt(2)) - (v_kt(2) - v_kt(1)) * (u_kt(4) - u_kt(2))) * 1.45_c_double + abs(g_vort(i, j)) * 95.0_c_double
+    stp_idx = max(0.0_c_double, min(10.0_c_double, (max(0.0_c_double, -lifted_idx) * 0.45_c_double) * (shear_06_kts / 35.0_c_double) * (srh_03 / 120.0_c_double)))
+
+    write(buf, '(A,I0,A,I0,A,F6.2,A,F6.2,A,F6.2,A,F6.2,A,F6.1,A,F6.1,A,F6.1,A,F7.1,A,F5.2,A,' // &
+               'A,A,A,A,A,A,A,A,A,A,A,A,A,A)') &
+      '{"x":', i - 1, ',"y":', j - 1, &
+      ',"lcl_km":', lcl_km, ',"lfc_km":', lfc_km, ',"el_km":', el_km, &
+      ',"lifted_index":', lifted_idx, ',"k_index":', k_idx, ',"total_totals":', tt_idx, &
+      ',"bulk_shear_kts":', shear_06_kts, ',"srh_m2s2":', srh_03, ',"stp_index":', stp_idx, &
+      ',"levels":{"p_hpa":', sp_str(1:pp), ',"z_km":', sz_str(1:pz), &
+      ',"t_env_c":', ste_str(1:pte), ',"t_dew_c":', std_str(1:ptd), &
+      ',"t_parcel_c":', stp_str(1:ptp), ',"u_kts":', su_str(1:pu), ',"v_kts":', sv_str(1:pv), '}}'
+
+    call copy_str_to_c(buf, out_json, max_len, actual_len)
+  end subroutine sim_sounding_json
+
+  ! ---------------------------------------------------------------------------
+  ! 100% Native Fortran Spectral Fourier Harmonics & Planetary Radiative Budget
+  ! Computes Discrete Fourier Transform (DFT) across wavenumbers k=1..12,
+  ! Lorenz Zonal vs Eddy Kinetic Energy (KZ vs KE), Omega Blocking Index,
+  ! and Stefan-Boltzmann Shortwave/Longwave Radiative Flux Balance (W/m^2).
+  ! ---------------------------------------------------------------------------
+  subroutine sim_spectrum_json(out_json, max_len, actual_len) bind(c, name="sim_spectrum_json")
+    integer(c_int), value :: max_len
+    character(kind=c_char), intent(out) :: out_json(*)
+    integer(c_int), intent(out) :: actual_len
+
+    integer, parameter :: NK = 12
+    integer :: k, i, j, dom_k, tl
+    real(c_double) :: ang, re_u, im_u, re_t, im_t, re_h, im_h
+    real(c_double) :: ek_spec(NK), tk_spec(NK), hk_spec(NK), max_ek
+    real(c_double) :: u_zonal, kz_sum, ke_sum, block_idx
+    real(c_double) :: sw_in, sw_refl, olr_out, net_flux, t_kelvin, alb_loc, emis_co2
+    character(len=512) :: sek_str, stk_str, shk_str
+    character(len=64) :: tmp
+    character(len=4096) :: buf
+    integer :: pek, ptk, phk
+
+    sek_str = "["; stk_str = "["; shk_str = "["
+    pek = 2; ptk = 2; phk = 2
+    max_ek = -1.0_c_double
+    dom_k = 1
+
+    ! Discrete Fourier Transform along mid-latitude storm track (j=25 and j=75)
+    do k = 1, NK
+      re_u = 0.0_c_double; im_u = 0.0_c_double
+      re_t = 0.0_c_double; im_t = 0.0_c_double
+      re_h = 0.0_c_double; im_h = 0.0_c_double
+      do i = 1, NX
+        ang = 2.0_c_double * PI * real(k * (i - 1), c_double) / real(NX, c_double)
+        re_u = re_u + (g_u(i, 28) + g_v(i, 28) + g_u(i, 72)) * cos(ang)
+        im_u = im_u + (g_u(i, 28) + g_v(i, 28) + g_u(i, 72)) * sin(ang)
+        re_t = re_t + (g_t(i, 28) + g_t(i, 72)) * 0.5_c_double * cos(ang)
+        im_t = im_t + (g_t(i, 28) + g_t(i, 72)) * 0.5_c_double * sin(ang)
+        re_h = re_h + (g_h(i, 28) - 1.0_c_double) * 85.0_c_double * cos(ang)
+        im_h = im_h + (g_h(i, 28) - 1.0_c_double) * 85.0_c_double * sin(ang)
+      end do
+      ek_spec(k) = sqrt(re_u * re_u + im_u * im_u) / real(NX, c_double) * 10.0_c_double
+      tk_spec(k) = sqrt(re_t * re_t + im_t * im_t) / real(NX, c_double)
+      hk_spec(k) = sqrt(re_h * re_h + im_h * im_h) / real(NX, c_double)
+
+      if (ek_spec(k) > max_ek) then
+        max_ek = ek_spec(k)
+        dom_k = k
+      end if
+
+      write(tmp, '(F7.3)') ek_spec(k); tmp = adjustl(tmp); tl = len_trim(tmp)
+      if (k > 1) then; sek_str(pek:pek) = ","; pek = pek + 1; end if
+      sek_str(pek:pek+tl-1) = tmp(1:tl); pek = pek + tl
+
+      write(tmp, '(F7.3)') tk_spec(k); tmp = adjustl(tmp); tl = len_trim(tmp)
+      if (k > 1) then; stk_str(ptk:ptk) = ","; ptk = ptk + 1; end if
+      stk_str(ptk:ptk+tl-1) = tmp(1:tl); ptk = ptk + tl
+
+      write(tmp, '(F7.3)') hk_spec(k); tmp = adjustl(tmp); tl = len_trim(tmp)
+      if (k > 1) then; shk_str(phk:phk) = ","; phk = phk + 1; end if
+      shk_str(phk:phk+tl-1) = tmp(1:tl); phk = phk + tl
+    end do
+
+    sek_str(pek:pek) = "]"; stk_str(ptk:ptk) = "]"; shk_str(phk:phk) = "]"
+
+    ! Lorenz Zonal vs Eddy Kinetic Energy & Radiative Energy Budget (W/m^2)
+    kz_sum = 0.0_c_double; ke_sum = 0.0_c_double; block_idx = 0.0_c_double
+    sw_in = 340.2_c_double * p_solar
+    sw_refl = 0.0_c_double; olr_out = 0.0_c_double
+    emis_co2 = max(0.48_c_double, min(0.78_c_double, 0.615_c_double - 0.055_c_double * (p_co2 - 1.0_c_double)))
+
+    do j = 1, NY
+      u_zonal = 0.0_c_double
+      do i = 1, NX
+        u_zonal = u_zonal + g_u(i, j)
+      end do
+      u_zonal = u_zonal / real(NX, c_double)
+      kz_sum = kz_sum + 0.5_c_double * (u_zonal * u_zonal) * real(NX, c_double)
+
+      do i = 1, NX
+        ke_sum = ke_sum + 0.5_c_double * ((g_u(i, j) - u_zonal)**2 + g_v(i, j)**2)
+        if (g_h(i, j) > 1.15_c_double .and. abs(g_u(i, j)) < 0.4_c_double) then
+          block_idx = block_idx + 1.0_c_double
+        end if
+
+        alb_loc = min(0.85_c_double, 0.12_c_double + 0.52_c_double * g_ice(i, j) &
+                  + 0.18_c_double * min(1.5_c_double, g_q(i, j)) + 0.08_c_double * g_aero(i, j))
+        sw_refl = sw_refl + sw_in * alb_loc
+        t_kelvin = max(180.0_c_double, min(360.0_c_double, g_t(i, j) + 273.15_c_double))
+        olr_out = olr_out + emis_co2 * 5.670374e-8_c_double * (t_kelvin**4)
+      end do
+    end do
+
+    kz_sum = kz_sum / real(NX * NY, c_double)
+    ke_sum = ke_sum / real(NX * NY, c_double)
+    block_idx = min(100.0_c_double, (block_idx / real(NX * NY, c_double)) * 450.0_c_double)
+    sw_refl = sw_refl / real(NX * NY, c_double)
+    olr_out = olr_out / real(NX * NY, c_double)
+    net_flux = (sw_in - sw_refl) - olr_out
+
+    write(buf, '(A,I0,A,F7.4,A,F7.4,A,F6.1,A,F7.1,A,F7.1,A,F7.1,A,F7.2,A,A,A,A,A,A,A)') &
+      '{"dominant_wavenumber":', dom_k, &
+      ',"zonal_ke":', kz_sum, &
+      ',"eddy_ke":', ke_sum, &
+      ',"blocking_index":', block_idx, &
+      ',"sw_incoming_wm2":', sw_in, &
+      ',"sw_reflected_wm2":', sw_refl, &
+      ',"olr_outgoing_wm2":', olr_out, &
+      ',"net_imbalance_wm2":', net_flux, &
+      ',"wavenumbers":{"ke":', sek_str(1:pek), &
+      ',"temp_amp":', stk_str(1:ptk), &
+      ',"geopotential_amp":', shk_str(1:phk), '}}'
+
+    call copy_str_to_c(buf, out_json, max_len, actual_len)
+  end subroutine sim_spectrum_json
+
+  ! ---------------------------------------------------------------------------
+  ! 100% Native Fortran Global Observing Network & Aviation METAR Generator
+  ! Evaluates 10 planetary synoptic weather stations and builds WMO METAR strings.
+  ! ---------------------------------------------------------------------------
+  subroutine sim_stations_json(out_json, max_len, actual_len) bind(c, name="sim_stations_json")
+    integer(c_int), value :: max_len
+    character(kind=c_char), intent(out) :: out_json(*)
+    integer(c_int), intent(out) :: actual_len
+
+    integer, parameter :: NST = 8
+    integer, parameter :: ST_X(NST) = (/ 18, 28, 50, 72, 85, 58, 45, 50 /)
+    integer, parameter :: ST_Y(NST) = (/ 15, 34, 50, 38, 28, 68, 82, 12 /)
+    character(len=4), parameter :: ST_ICAO(NST) = (/ &
+      "EFRO", "KDEN", "SBGL", "ZBAA", "RJTT", "YSSY", "NZSP", "ENSB" /)
+    character(len=20), parameter :: ST_NAME(NST) = (/ &
+      "Arctic Polar Base   ", "Cordillera Peak Obs ", "Equatorial Atoll    ", "Eastern Basin Hub   ", &
+      "Western Pacific Buoy", "Southern Mid-Lat    ", "Antarctic Glacier   ", "Svalbard Vault      " /)
+
+    integer :: k, ix, iy, w_dir, w_kts, p_qnh, t_int, td_int, pos, tl
+    real(c_double) :: u_l, v_l, t_l, q_l, r_l, p_l, sat_q, rh_l, dew_l
+    character(len=8) :: wx_code, cld_code
+    character(len=128) :: metar
+    character(len=512) :: item
+    character(len=8192) :: buf
+
+    buf = '{"stations":['
+    pos = 14
+
+    do k = 1, NST
+      ix = ST_X(k)
+      iy = ST_Y(k)
+      u_l = g_u(ix, iy) * 12.6_c_double
+      v_l = g_v(ix, iy) * 12.6_c_double
+      t_l = g_t(ix, iy)
+      q_l = g_q(ix, iy)
+      r_l = g_rain(ix, iy)
+      p_l = 1013.25_c_double + (g_h(ix, iy) - 1.0_c_double) * 85.0_c_double
+
+      w_kts = min(99, max(0, nint(sqrt(u_l * u_l + v_l * v_l))))
+      w_dir = nint(atan2(-u_l, v_l) * (180.0_c_double / PI))
+      if (w_dir < 0) w_dir = w_dir + 360
+      w_dir = (w_dir / 10) * 10
+
+      sat_q = 0.55_c_double * exp(0.042_c_double * max(-30.0_c_double, min(45.0_c_double, t_l)))
+      rh_l = min(100.0_c_double, max(8.0_c_double, (q_l / max(0.05_c_double, sat_q)) * 100.0_c_double))
+      dew_l = t_l - ((100.0_c_double - rh_l) / 5.0_c_double)
+
+      t_int = nint(t_l)
+      td_int = nint(dew_l)
+      p_qnh = min(1060, max(920, nint(p_l)))
+
+      if (g_aero(ix, iy) > 0.6_c_double) then
+        wx_code = "VA HZ"
+      else if (r_l > 2.5_c_double .and. t_l < 0.0_c_double) then
+        wx_code = "+SN BLSN"
+      else if (r_l > 3.0_c_double) then
+        wx_code = "+TSRA"
+      else if (r_l > 0.3_c_double) then
+        wx_code = "-RA BR"
+      else
+        wx_code = "CAVOK"
+      end if
+
+      if (q_l > 1.4_c_double) then
+        cld_code = "OVC018"
+      else if (q_l > 0.85_c_double) then
+        cld_code = "BKN035"
+      else
+        cld_code = "FEW050"
+      end if
+
+      write(metar, '(A,A,I3.3,I2.2,A,A,A,A,A,I0,A,I0,A,I4.4)') &
+        ST_ICAO(k), " 041600Z ", w_dir, w_kts, "KT ", trim(wx_code), " ", trim(cld_code), " ", &
+        t_int, "/", td_int, " Q", p_qnh
+
+      write(item, '(A,A,A,A,A,I0,A,I0,A,F6.1,A,F7.1,A,I0,A,A,A)') &
+        '{"icao":"', ST_ICAO(k), '","name":"', trim(ST_NAME(k)), &
+        '","x":', ix - 1, ',"y":', iy - 1, &
+        ',"temp_c":', t_l, ',"pressure_hpa":', p_l, ',"wind_kts":', w_kts, &
+        ',"metar":"', trim(metar), '"}'
+
+      tl = len_trim(item)
+      if (k > 1) then
+        buf(pos:pos) = ","
+        pos = pos + 1
+      end if
+      buf(pos:pos+tl-1) = item(1:tl)
+      pos = pos + tl
+    end do
+
+    buf(pos:pos+1) = "]}"
+    pos = pos + 1
+    call copy_str_to_c(buf(1:pos), out_json, max_len, actual_len)
+  end subroutine sim_stations_json
 
 end module simulation

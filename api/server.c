@@ -38,6 +38,9 @@ extern void sim_cross_section_json(int lat_y, char *out_json, int max_len, int *
 extern void sim_trajectory_json(int x1, int y1, int x2, int y2, char *out_json, int max_len, int *actual_len);
 extern void sim_ensemble_json(char *out_json, int max_len, int *actual_len);
 extern void sim_snapshot_json(int op_code, int slot_id, char *out_json, int max_len, int *actual_len);
+extern void sim_sounding_json(int px, int py, char *out_json, int max_len, int *actual_len);
+extern void sim_spectrum_json(char *out_json, int max_len, int *actual_len);
+extern void sim_stations_json(char *out_json, int max_len, int *actual_len);
 
 static pthread_mutex_t grid_mutex = PTHREAD_MUTEX_INITIALIZER;
 static pthread_mutex_t client_count_mutex = PTHREAD_MUTEX_INITIALIZER;
@@ -372,6 +375,32 @@ static void handle_request(int client_fd, char* request) {
         pthread_mutex_unlock(&grid_mutex);
 
         send_response(client_fd, "200 OK", "application/json", snap_json, (size_t)snap_len);
+    } else if (strcmp(target, "/api/sounding") == 0) {
+        int px = parse_query_int(query, "x", NX / 2, 0, NX - 1);
+        int py = parse_query_int(query, "y", NY / 2, 0, NY - 1);
+        char snd_json[8192];
+        int snd_len = 0;
+        pthread_mutex_lock(&grid_mutex);
+        sim_sounding_json(px, py, snd_json, (int)sizeof(snd_json), &snd_len);
+        pthread_mutex_unlock(&grid_mutex);
+
+        send_response(client_fd, "200 OK", "application/json", snd_json, (size_t)snd_len);
+    } else if (strcmp(target, "/api/spectrum") == 0) {
+        char spec_json[8192];
+        int spec_len = 0;
+        pthread_mutex_lock(&grid_mutex);
+        sim_spectrum_json(spec_json, (int)sizeof(spec_json), &spec_len);
+        pthread_mutex_unlock(&grid_mutex);
+
+        send_response(client_fd, "200 OK", "application/json", spec_json, (size_t)spec_len);
+    } else if (strcmp(target, "/api/stations") == 0) {
+        char stn_json[8192];
+        int stn_len = 0;
+        pthread_mutex_lock(&grid_mutex);
+        sim_stations_json(stn_json, (int)sizeof(stn_json), &stn_len);
+        pthread_mutex_unlock(&grid_mutex);
+
+        send_response(client_fd, "200 OK", "application/json", stn_json, (size_t)stn_len);
     } else if (strcmp(target, "/api/telemetry") == 0) {
         char meta[8192];
         int meta_len = 0;
