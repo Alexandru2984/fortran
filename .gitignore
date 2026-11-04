@@ -3,5 +3,7 @@ logs/
 binaries
 *.o
 *.mod
+*.bak*
 node_modules/
 dist/
+

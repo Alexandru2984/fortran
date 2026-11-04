@@ -1,21 +1,43 @@
 [Unit]
 Description=Fortran Weather Simulation Engine API
-After=network.target
+After=network-online.target
+Wants=network-online.target
 
 [Service]
 Type=simple
 User=micu
-WorkingDirectory=/home/micu/fortran
-ExecStart=/home/micu/fortran/build/fortran_server
+Group=micu
+WorkingDirectory=/srv/canary/fortran.micutu.com/app
+ExecStart=/srv/canary/fortran.micutu.com/app/build/fortran_server
 Restart=on-failure
 RestartSec=5
-StandardOutput=syslog
-StandardError=syslog
-SyslogIdentifier=fortran-sim
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=fortran-canary
+UMask=0077
 NoNewPrivileges=yes
-ProtectSystem=full
-ProtectHome=read-only
-ReadWritePaths=/home/micu/fortran/logs
+ProtectSystem=strict
+ProtectHome=yes
+ReadWritePaths=/srv/canary/fortran.micutu.com/app/logs
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectClock=yes
+ProtectKernelLogs=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictSUIDSGID=yes
+RestrictNamespaces=yes
+RestrictRealtime=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+SystemCallArchitectures=native
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+CapabilityBoundingSet=
+AmbientCapabilities=
+RemoveIPC=yes
+IPAddressDeny=any
+IPAddressAllow=localhost
 
 [Install]
 WantedBy=multi-user.target
