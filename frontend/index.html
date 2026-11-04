@@ -2,628 +2,2138 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Fortran Weather Engine | Professional Simulation</title>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0">
+    <title>Fortran NWP Engine | Planetary &amp; Atmospheric Weather Simulation</title>
+    <meta name="description" content="Interactive 2D Planetary &amp; Atmospheric Numerical Weather Prediction (NWP) engine powered by Modern Fortran (Fortran 2018). Simulate cyclones, supervolcanoes, jet streams, glaciation, and 24h weather sonde forecasts in real time.">
+    <meta name="keywords" content="Fortran, Weather Simulation, Numerical Weather Prediction, Shallow Water Equations, Atmospheric Physics, Coriolis, Cyclone Simulator, Scientific Computing">
+    <meta name="author" content="Dragne Alexandru Mihai">
+    <meta name="robots" content="index, follow">
+    <meta name="theme-color" content="#0b0f19">
+    <link rel="canonical" href="https://fortran.micutu.com/">
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+    <link rel="manifest" href="/manifest.json">
+
+    <!-- Open Graph / Social -->
+    <meta property="og:type" content="website">
+    <meta property="og:url" content="https://fortran.micutu.com/">
+    <meta property="og:title" content="Fortran NWP Engine — Real-Time Planetary Weather Simulation">
+    <meta property="og:description" content="High-performance 10-layer atmospheric &amp; planetary weather simulation engine written in Modern Fortran with interactive brushes, storm tracking, and 24h numerical sonde forecasts.">
+    <meta property="og:site_name" content="Fortran Weather Engine">
+
+    <!-- Twitter Card -->
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:title" content="Fortran NWP Engine — Planetary Weather Simulation">
+    <meta name="twitter:description" content="Interactive shallow-water &amp; baroclinic weather model powered natively by Fortran 2018.">
+
+    <!-- Structured Data (JSON-LD) -->
+    <script type="application/ld+json">
+    {
+      "@context": "https://schema.org",
+      "@type": "WebApplication",
+      "name": "Fortran Planetary & Atmospheric Weather Engine",
+      "url": "https://fortran.micutu.com/",
+      "applicationCategory": "ScientificApplication",
+      "operatingSystem": "All",
+      "description": "Real-time 2D planetary numerical weather prediction (NWP) and climate simulation engine powered by Modern Fortran.",
+      "offers": {
+        "@type": "Offer",
+        "price": "0",
+        "priceCurrency": "USD"
+      }
+    }
+    </script>
+
     <style>
         :root {
-            --bg-base: #0f1115;
-            --bg-panel: #1a1c23;
-            --bg-input: #252830;
-            --border-color: #2d313a;
-            --text-main: #e2e8f0;
-            --text-muted: #94a3b8;
-            --accent: #3b82f6;
-            --accent-hover: #2563eb;
-            --danger: #ef4444;
-            --danger-hover: #dc2626;
-            --success: #10b981;
-            --success-hover: #059669;
-            --radius: 8px;
+            --bg-deep: #070a12;
+            --bg-panel: #0e1320;
+            --bg-card: #151c2e;
+            --bg-input: #1b243b;
+            --bg-hover: #232f4d;
+            --border: #26324d;
+            --border-bright: #38bdf844;
+            --text-primary: #f1f5f9;
+            --text-secondary: #94a3b8;
+            --text-muted: #64748b;
+            --accent: #38bdf8;
+            --accent-strong: #0284c7;
+            --indigo: #6366f1;
+            --emerald: #10b981;
+            --amber: #f59e0b;
+            --rose: #f43f5e;
+            --purple: #a855f7;
+            --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+            --font-mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
+            --radius: 10px;
+            --radius-sm: 6px;
         }
 
-        * { box-sizing: border-box; }
-
-        body {
+        * {
+            box-sizing: border-box;
             margin: 0;
             padding: 0;
-            background-color: var(--bg-base);
-            color: var(--text-main);
-            font-family: 'Inter', sans-serif;
-            display: flex;
-            height: 100vh;
-            overflow: hidden;
         }
 
-        /* Sidebar / Controls */
-        .sidebar {
-            width: 340px;
-            background-color: var(--bg-panel);
-            border-right: 1px solid var(--border-color);
-            display: flex;
-            flex-direction: column;
-            overflow-y: auto;
+        html, body {
+            height: 100%;
+            background-color: var(--bg-deep);
+            color: var(--text-primary);
+            font-family: var(--font-sans);
+            font-size: 14px;
+            line-height: 1.45;
+            -webkit-font-smoothing: antialiased;
         }
 
-        .header {
-            padding: 20px;
-            border-bottom: 1px solid var(--border-color);
-        }
-
-        .header h1 {
-            margin: 0;
-            font-size: 1.25rem;
-            font-weight: 600;
-            color: #fff;
+        /* Top App Bar */
+        .topbar {
+            height: 54px;
+            background: linear-gradient(90deg, #0b101d 0%, #11192e 50%, #0b101d 100%);
+            border-bottom: 1px solid var(--border);
             display: flex;
             align-items: center;
-            gap: 10px;
-        }
-        
-        .header h1::before {
-            content: '';
-            display: block;
-            width: 12px;
-            height: 12px;
-            background-color: var(--accent);
-            border-radius: 50%;
-            box-shadow: 0 0 10px var(--accent);
-        }
-
-        .header p {
-            margin: 5px 0 0 0;
-            font-size: 0.85rem;
-            color: var(--text-muted);
-        }
-
-        .section {
-            padding: 20px;
-            border-bottom: 1px solid var(--border-color);
-        }
-
-        .section-title {
-            font-size: 0.75rem;
-            text-transform: uppercase;
-            letter-spacing: 0.05em;
-            color: var(--text-muted);
-            margin-bottom: 15px;
-            font-weight: 600;
-        }
-
-        /* Form Controls */
-        .control-group {
-            margin-bottom: 15px;
-        }
-        .control-group:last-child {
-            margin-bottom: 0;
-        }
-
-        label {
-            display: block;
-            font-size: 0.875rem;
-            margin-bottom: 6px;
-            font-weight: 500;
-        }
-
-        select, input[type="range"] {
-            width: 100%;
-            padding: 8px 12px;
-            background-color: var(--bg-input);
-            border: 1px solid var(--border-color);
-            color: var(--text-main);
-            border-radius: 6px;
-            font-family: inherit;
-            font-size: 0.875rem;
-            outline: none;
-            transition: border-color 0.2s;
-            cursor: pointer;
-        }
-
-        select:focus, input[type="range"]:focus {
-            border-color: var(--accent);
-        }
-
-        .checkbox-wrapper {
-            display: flex;
-            align-items: center;
-            gap: 8px;
-            cursor: pointer;
-            font-size: 0.875rem;
-            user-select: none;
-        }
-
-        .checkbox-wrapper input {
-            cursor: pointer;
-            width: 16px;
-            height: 16px;
-            accent-color: var(--accent);
-        }
-
-        /* Legend */
-        .legend-container {
-            margin-top: 10px;
-        }
-        .legend-bar {
-            height: 6px;
-            width: 100%;
-            border-radius: 3px;
-            background: linear-gradient(to right, #0000ff, #ffffff, #ff0000);
-        }
-        .legend-labels {
-            display: flex;
             justify-content: space-between;
-            font-size: 0.7rem;
-            color: var(--text-muted);
-            margin-top: 4px;
+            padding: 0 16px;
+            gap: 12px;
+            position: sticky;
+            top: 0;
+            z-index: 50;
         }
 
-        /* Buttons */
-        .button-group {
+        .brand {
             display: flex;
+            align-items: center;
             gap: 10px;
-            margin-top: 10px;
+            min-width: 0;
         }
 
-        button {
-            flex: 1;
-            padding: 10px;
-            border: none;
+        .brand-badge {
+            background: linear-gradient(135deg, #0284c7, #6366f1);
+            color: #fff;
+            font-family: var(--font-mono);
+            font-weight: 800;
+            font-size: 0.72rem;
+            padding: 4px 8px;
             border-radius: 6px;
-            font-family: inherit;
-            font-weight: 600;
-            font-size: 0.875rem;
-            cursor: pointer;
-            transition: all 0.2s ease;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            gap: 6px;
+            letter-spacing: 0.06em;
+            box-shadow: 0 0 14px rgba(56, 189, 248, 0.35);
+            flex-shrink: 0;
         }
 
-        button:disabled {
-            opacity: 0.5;
-            cursor: not-allowed;
+        .brand-title {
+            font-weight: 700;
+            font-size: 1rem;
+            letter-spacing: -0.01em;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
         }
 
-        .btn-primary { background-color: var(--accent); color: #fff; }
-        .btn-primary:hover:not(:disabled) { background-color: var(--accent-hover); }
-        
-        .btn-success { background-color: var(--success); color: #fff; }
-        .btn-success:hover:not(:disabled) { background-color: var(--success-hover); }
-        
-        .btn-danger { background-color: var(--danger); color: #fff; }
-        .btn-danger:hover:not(:disabled) { background-color: var(--danger-hover); }
-
-        .btn-outline { background-color: transparent; border: 1px solid var(--border-color); color: var(--text-main); }
-        .btn-outline:hover:not(:disabled) { background-color: var(--bg-input); }
-
-        /* Main Workspace */
-        .workspace {
-            flex: 1;
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            justify-content: center;
-            padding: 40px;
-            position: relative;
-            background-image: 
-                radial-gradient(circle at 100% 0%, #1e293b22 0%, transparent 50%),
-                radial-gradient(circle at 0% 100%, #1e293b22 0%, transparent 50%);
-        }
-
-        .canvas-wrapper {
-            position: relative;
-            padding: 10px;
-            background-color: var(--bg-panel);
-            border: 1px solid var(--border-color);
-            border-radius: 12px;
-            box-shadow: 0 10px 30px rgba(0,0,0,0.5);
-        }
-
-        canvas {
-            display: block;
-            border-radius: 8px;
-            cursor: crosshair;
-            image-rendering: pixelated; /* Crisp edges for the grid */
-            transition: opacity 0.2s;
-        }
-
-        .status-badge {
-            position: absolute;
-            top: 20px;
-            right: 20px;
-            background-color: var(--bg-panel);
-            border: 1px solid var(--border-color);
-            padding: 6px 12px;
-            border-radius: 20px;
+        .brand-sub {
             font-size: 0.75rem;
-            font-weight: 600;
-            display: flex;
-            align-items: center;
-            gap: 8px;
-            box-shadow: 0 4px 6px rgba(0,0,0,0.3);
+            color: var(--text-secondary);
+            display: none;
         }
 
-        .indicator {
+        @media (min-width: 900px) {
+            .brand-sub { display: inline; }
+        }
+
+        .topbar-center {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+
+        .alert-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 7px;
+            padding: 4px 11px;
+            border-radius: 999px;
+            font-family: var(--font-mono);
+            font-size: 0.72rem;
+            font-weight: 700;
+            letter-spacing: 0.04em;
+            background: rgba(16, 185, 129, 0.14);
+            color: #34d399;
+            border: 1px solid rgba(16, 185, 129, 0.35);
+            transition: all 0.25s ease;
+        }
+
+        .alert-pill.warn-1, .alert-pill.warn-2, .alert-pill.warn-3 {
+            background: rgba(244, 63, 94, 0.16);
+            color: #fb7185;
+            border-color: rgba(244, 63, 94, 0.45);
+            box-shadow: 0 0 12px rgba(244, 63, 94, 0.25);
+        }
+
+        .alert-pill.warn-4, .alert-pill.warn-5 {
+            background: rgba(245, 158, 11, 0.16);
+            color: #fbbf24;
+            border-color: rgba(245, 158, 11, 0.45);
+        }
+
+        .status-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 4px 10px;
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: 999px;
+            font-size: 0.75rem;
+            font-family: var(--font-mono);
+            color: var(--text-secondary);
+        }
+
+        .dot {
             width: 8px;
             height: 8px;
             border-radius: 50%;
-            background-color: var(--text-muted);
+            background: var(--text-muted);
         }
-        .indicator.active { background-color: var(--success); box-shadow: 0 0 8px var(--success); }
 
-        /* Instructions Overlay */
-        .instructions {
-            margin-top: 20px;
-            color: var(--text-muted);
-            font-size: 0.85rem;
-            text-align: center;
-            max-width: 600px;
-            line-height: 1.5;
+        .dot.live {
+            background: var(--emerald);
+            box-shadow: 0 0 8px var(--emerald);
         }
-        
-        .instructions kbd {
-            background-color: var(--bg-input);
-            border: 1px solid var(--border-color);
-            border-radius: 4px;
+
+        .dot.err {
+            background: var(--rose);
+            box-shadow: 0 0 8px var(--rose);
+        }
+
+        .topbar-actions {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        /* Main 3-Column Workstation Grid */
+        .app-shell {
+            display: grid;
+            grid-template-columns: 330px minmax(0, 1fr) 350px;
+            height: calc(100vh - 54px);
+            overflow: hidden;
+        }
+
+        .panel {
+            background: var(--bg-panel);
+            overflow-y: auto;
+            scrollbar-width: thin;
+            scrollbar-color: var(--border) transparent;
+        }
+
+        .panel-left {
+            border-right: 1px solid var(--border);
+        }
+
+        .panel-right {
+            border-left: 1px solid var(--border);
+        }
+
+        .panel-section {
+            padding: 14px 16px;
+            border-bottom: 1px solid var(--border);
+        }
+
+        .section-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 10px;
+        }
+
+        .section-title {
+            font-size: 0.72rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.08em;
+            color: var(--accent);
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .section-badge {
+            font-family: var(--font-mono);
+            font-size: 0.68rem;
+            color: var(--text-secondary);
+            background: var(--bg-card);
             padding: 2px 6px;
-            font-family: monospace;
-            font-size: 0.8rem;
-            color: #fff;
+            border-radius: 4px;
+            border: 1px solid var(--border);
         }
 
+        /* Buttons & Controls */
+        .btn-row {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 6px;
+        }
+
+        button {
+            font-family: inherit;
+            font-size: 0.8rem;
+            font-weight: 600;
+            padding: 8px 10px;
+            border-radius: var(--radius-sm);
+            border: 1px solid var(--border);
+            background: var(--bg-card);
+            color: var(--text-primary);
+            cursor: pointer;
+            transition: all 0.15s ease;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 5px;
+            user-select: none;
+        }
+
+        button:hover:not(:disabled) {
+            background: var(--bg-hover);
+            border-color: #475569;
+        }
+
+        button:disabled {
+            opacity: 0.45;
+            cursor: not-allowed;
+        }
+
+        .btn-run {
+            background: rgba(16, 185, 129, 0.18);
+            border-color: rgba(16, 185, 129, 0.45);
+            color: #34d399;
+        }
+        .btn-run:hover:not(:disabled) {
+            background: rgba(16, 185, 129, 0.28);
+        }
+
+        .btn-pause {
+            background: rgba(244, 63, 94, 0.18);
+            border-color: rgba(244, 63, 94, 0.45);
+            color: #fb7185;
+        }
+        .btn-pause:hover:not(:disabled) {
+            background: rgba(244, 63, 94, 0.28);
+        }
+
+        .btn-sm {
+            padding: 5px 9px;
+            font-size: 0.74rem;
+        }
+
+        /* Mode Switcher (Brush vs Sonde Probe) */
+        .mode-switch {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 6px;
+            background: var(--bg-deep);
+            padding: 4px;
+            border-radius: var(--radius-sm);
+            border: 1px solid var(--border);
+            margin-bottom: 10px;
+        }
+
+        .mode-btn {
+            border: none;
+            background: transparent;
+            color: var(--text-secondary);
+            padding: 7px 8px;
+            font-size: 0.76rem;
+        }
+
+        .mode-btn.active {
+            background: var(--accent-strong);
+            color: #fff;
+            box-shadow: 0 2px 8px rgba(2, 132, 199, 0.4);
+        }
+
+        /* Preset Grid */
+        .preset-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 6px;
+        }
+
+        .preset-card {
+            text-align: left;
+            padding: 8px 9px;
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: var(--radius-sm);
+            display: flex;
+            flex-direction: column;
+            align-items: flex-start;
+            gap: 2px;
+        }
+
+        .preset-card.active {
+            border-color: var(--accent);
+            background: rgba(56, 189, 248, 0.12);
+        }
+
+        .preset-card .p-title {
+            font-size: 0.76rem;
+            font-weight: 700;
+            color: var(--text-primary);
+        }
+
+        .preset-card .p-desc {
+            font-size: 0.66rem;
+            color: var(--text-secondary);
+            font-weight: 400;
+        }
+
+        /* Form Controls */
+        .control-row {
+            margin-bottom: 10px;
+        }
+        .control-row:last-child {
+            margin-bottom: 0;
+        }
+
+        .label-flex {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-size: 0.76rem;
+            margin-bottom: 4px;
+            color: var(--text-secondary);
+        }
+
+        .label-val {
+            font-family: var(--font-mono);
+            color: var(--text-primary);
+            font-weight: 600;
+        }
+
+        select {
+            width: 100%;
+            padding: 8px 10px;
+            background: var(--bg-input);
+            border: 1px solid var(--border);
+            border-radius: var(--radius-sm);
+            color: var(--text-primary);
+            font-family: inherit;
+            font-size: 0.8rem;
+            outline: none;
+            cursor: pointer;
+        }
+
+        select:focus {
+            border-color: var(--accent);
+        }
+
+        input[type="range"] {
+            width: 100%;
+            accent-color: var(--accent);
+            cursor: pointer;
+            height: 6px;
+            background: var(--bg-input);
+            border-radius: 4px;
+        }
+
+        /* Toggles Grid */
+        .toggle-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 6px;
+            margin-top: 8px;
+        }
+
+        .toggle-item {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            font-size: 0.75rem;
+            color: var(--text-secondary);
+            background: var(--bg-card);
+            padding: 6px 8px;
+            border-radius: var(--radius-sm);
+            border: 1px solid var(--border);
+            cursor: pointer;
+            user-select: none;
+        }
+
+        .toggle-item input {
+            accent-color: var(--accent);
+            cursor: pointer;
+        }
+
+        /* Color Legend */
+        .legend-box {
+            margin-top: 8px;
+            background: var(--bg-card);
+            padding: 8px 10px;
+            border-radius: var(--radius-sm);
+            border: 1px solid var(--border);
+        }
+
+        .legend-gradient {
+            height: 8px;
+            border-radius: 4px;
+            width: 100%;
+        }
+
+        .legend-scale {
+            display: flex;
+            justify-content: space-between;
+            font-family: var(--font-mono);
+            font-size: 0.68rem;
+            color: var(--text-secondary);
+            margin-top: 4px;
+        }
+
+        /* Center Map Stage */
+        .center-stage {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: space-between;
+            padding: 14px;
+            background:
+                radial-gradient(circle at 50% 20%, rgba(56, 189, 248, 0.07) 0%, transparent 60%),
+                var(--bg-deep);
+            overflow-y: auto;
+            position: relative;
+        }
+
+        .hud-bar {
+            width: 100%;
+            max-width: 680px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 8px;
+            flex-wrap: wrap;
+            background: var(--bg-panel);
+            border: 1px solid var(--border);
+            padding: 7px 12px;
+            border-radius: var(--radius);
+            font-family: var(--font-mono);
+            font-size: 0.73rem;
+        }
+
+        .hud-group {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            flex-wrap: wrap;
+        }
+
+        .hud-kv span {
+            color: var(--text-secondary);
+        }
+
+        .hud-kv strong {
+            color: var(--accent);
+        }
+
+        .canvas-frame {
+            position: relative;
+            width: min(100%, 620px);
+            aspect-ratio: 1 / 1;
+            background: #050811;
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            box-shadow: 0 18px 45px rgba(0, 0, 0, 0.65);
+            overflow: hidden;
+            margin: 10px 0;
+            touch-action: none; /* Prevent scroll while painting on touch screens */
+        }
+
+        .canvas-frame canvas {
+            position: absolute;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            display: block;
+        }
+
+        #baseCanvas {
+            image-rendering: auto;
+        }
+
+        #overlayCanvas {
+            cursor: crosshair;
+        }
+
+        .stage-footer {
+            width: 100%;
+            max-width: 680px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 8px;
+            flex-wrap: wrap;
+            font-size: 0.74rem;
+            color: var(--text-secondary);
+            background: var(--bg-panel);
+            border: 1px solid var(--border);
+            padding: 7px 12px;
+            border-radius: var(--radius);
+        }
+
+        kbd {
+            background: var(--bg-input);
+            border: 1px solid var(--border);
+            border-radius: 4px;
+            padding: 1px 5px;
+            font-family: var(--font-mono);
+            font-size: 0.68rem;
+            color: var(--text-primary);
+        }
+
+        /* Right Panel Telemetry & Sonde */
+        .kpi-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 7px;
+        }
+
+        .kpi-card {
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: var(--radius-sm);
+            padding: 8px 10px;
+        }
+
+        .kpi-label {
+            font-size: 0.68rem;
+            color: var(--text-secondary);
+            text-transform: uppercase;
+            letter-spacing: 0.04em;
+        }
+
+        .kpi-val {
+            font-family: var(--font-mono);
+            font-size: 1.02rem;
+            font-weight: 700;
+            color: var(--text-primary);
+            margin-top: 2px;
+        }
+
+        .kpi-sub {
+            font-family: var(--font-mono);
+            font-size: 0.67rem;
+            color: var(--text-muted);
+            margin-top: 2px;
+        }
+
+        .sonde-header {
+            background: linear-gradient(135deg, rgba(2, 132, 199, 0.16), rgba(99, 102, 241, 0.12));
+            border: 1px solid var(--border-bright);
+            border-radius: var(--radius-sm);
+            padding: 9px 11px;
+            margin-bottom: 10px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .sonde-coords {
+            font-family: var(--font-mono);
+            font-weight: 700;
+            font-size: 0.85rem;
+            color: var(--accent);
+        }
+
+        .sonde-biome {
+            font-size: 0.74rem;
+            color: var(--text-primary);
+            font-weight: 600;
+        }
+
+        .sonde-table {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 6px;
+            margin-bottom: 10px;
+        }
+
+        .sonde-cell {
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: var(--radius-sm);
+            padding: 6px 8px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-size: 0.74rem;
+        }
+
+        .sonde-cell span { color: var(--text-secondary); }
+        .sonde-cell strong { font-family: var(--font-mono); color: var(--text-primary); }
+
+        .risk-bar-wrap {
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: var(--radius-sm);
+            padding: 8px 10px;
+            margin-bottom: 10px;
+        }
+
+        .risk-track {
+            height: 7px;
+            background: var(--bg-deep);
+            border-radius: 4px;
+            overflow: hidden;
+            margin-top: 5px;
+        }
+
+        .risk-fill {
+            height: 100%;
+            background: linear-gradient(90deg, #10b981, #f59e0b, #f43f5e);
+            width: 20%;
+            transition: width 0.25s ease;
+        }
+
+        .chart-card {
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: var(--radius-sm);
+            padding: 8px;
+        }
+
+        .chart-canvas {
+            width: 100%;
+            height: 115px;
+            display: block;
+        }
+
+        /* Mobile Bottom Tab Bar */
+        .mobile-tabs {
+            display: none;
+            position: fixed;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            height: 54px;
+            background: var(--bg-panel);
+            border-top: 1px solid var(--border);
+            z-index: 60;
+            grid-template-columns: repeat(3, 1fr);
+        }
+
+        .mobile-tab-btn {
+            border: none;
+            border-radius: 0;
+            background: transparent;
+            color: var(--text-secondary);
+            font-size: 0.76rem;
+            flex-direction: column;
+            gap: 2px;
+        }
+
+        .mobile-tab-btn.active {
+            color: var(--accent);
+            background: rgba(56, 189, 248, 0.08);
+            border-top: 2px solid var(--accent);
+        }
+
+        /* Responsive Breakpoints */
+        @media (max-width: 1120px) {
+            html, body {
+                overflow-x: hidden;
+            }
+            .app-shell {
+                display: block;
+                height: auto;
+                min-height: calc(100vh - 108px);
+                padding-bottom: 64px;
+            }
+            .panel-left, .panel-right, .center-stage {
+                display: none;
+                border: none;
+                height: auto;
+                overflow: visible;
+            }
+            .panel-left.mob-active,
+            .panel-right.mob-active,
+            .center-stage.mob-active {
+                display: flex;
+                flex-direction: column;
+            }
+            .mobile-tabs {
+                display: grid;
+            }
+            .topbar {
+                padding: 0 10px;
+            }
+            .topbar-center .status-pill {
+                display: none;
+            }
+        }
     </style>
 </head>
 <body>
 
-    <div class="sidebar">
-        <div class="header">
-            <h1>Fortran Engine</h1>
-            <p>High-Performance Weather Model</p>
-        </div>
-
-        <div class="section">
-            <div class="section-title">Simulation Control</div>
-            <div class="button-group">
-                <button id="startBtn" class="btn-success">▶ Start</button>
-                <button id="stopBtn" class="btn-danger" disabled>⏸ Pause</button>
-            </div>
-            <div class="button-group">
-                <button id="stepBtn" class="btn-outline">⏭ Step Once</button>
-                <button id="resetBtn" class="btn-outline">↺ Reset State</button>
+    <!-- Top Navigation & Alert Bar -->
+    <header class="topbar">
+        <div class="brand">
+            <span class="brand-badge">FORTRAN 2018</span>
+            <div>
+                <div class="brand-title">Planetary NWP Weather Engine <span class="brand-sub">— Shallow-Water &amp; Baroclinic Solver</span></div>
             </div>
         </div>
 
-        <div class="section">
-            <div class="section-title">Visualization</div>
-            
-            <div class="control-group">
-                <label for="viewMode">Active Data Layer</label>
-                <select id="viewMode">
-                    <option value="temp">🌡️ Temperature</option>
-                    <option value="pressure">🌪️ Pressure Dynamics</option>
-                    <option value="moisture">☁️ Moisture & Precipitation</option>
-                    <option value="terrain">⛰️ Terrain Elevation</option>
-                </select>
-                
-                <div class="legend-container">
-                    <div id="legendBar" class="legend-bar"></div>
-                    <div class="legend-labels">
-                        <span id="legendMin">Low</span>
-                        <span id="legendMax">High</span>
+        <div class="topbar-center">
+            <div id="alertBadge" class="alert-pill">
+                <span>●</span>
+                <span id="alertText">NOMINAL ATMOSPHERE</span>
+            </div>
+            <div class="status-pill">
+                <div id="statusDot" class="dot"></div>
+                <span id="statusLabel">Paused</span>
+                <span>|</span>
+                <span id="tickLabel">Tick 0 (0h)</span>
+            </div>
+        </div>
+
+        <div class="topbar-actions">
+            <button id="exportPngBtn" class="btn-sm" title="Download Map Snapshot as PNG">📷 PNG</button>
+            <button id="exportJsonBtn" class="btn-sm" title="Export Fortran Telemetry &amp; Grid JSON">⬇ JSON</button>
+        </div>
+    </header>
+
+    <!-- Main 3-Column Workstation -->
+    <main class="app-shell">
+
+        <!-- LEFT PANEL: Controls, Presets, Visualization, Brushes, Planetary Params -->
+        <aside id="leftPanel" class="panel panel-left">
+
+            <!-- Simulation Execution -->
+            <div class="panel-section">
+                <div class="section-header">
+                    <span class="section-title">⚡ Fortran Execution</span>
+                    <span id="fpsBadge" class="section-badge">60 FPS HUD</span>
+                </div>
+                <div class="btn-row">
+                    <button id="startBtn" class="btn-run">▶ Run</button>
+                    <button id="pauseBtn" class="btn-pause" disabled>⏸ Pause</button>
+                    <button id="stepBtn">⏭ Step</button>
+                    <button id="resetBtn">↺ Reset</button>
+                </div>
+                <div class="control-row" style="margin-top: 10px;">
+                    <div class="label-flex">
+                        <label for="substepsRange">Fortran Sub-Steps / Request</label>
+                        <span id="substepsVal" class="label-val">3 steps</span>
+                    </div>
+                    <input type="range" id="substepsRange" min="1" max="10" value="3">
+                </div>
+            </div>
+
+            <!-- 6 Fortran Planetary Scenarios -->
+            <div class="panel-section">
+                <div class="section-header">
+                    <span class="section-title">🌍 Fortran Scenario Presets</span>
+                    <span class="section-badge">6 Models</span>
+                </div>
+                <div class="preset-grid" id="presetGrid">
+                    <button class="preset-card active" data-preset="1">
+                        <span class="p-title">🌍 Earth Mid-Lat</span>
+                        <span class="p-desc">Jet stream &amp; cordilleras</span>
+                    </button>
+                    <button class="preset-card" data-preset="2">
+                        <span class="p-title">🌀 Cat-5 Typhoon</span>
+                        <span class="p-desc">Rankine cyclone vortex</span>
+                    </button>
+                    <button class="preset-card" data-preset="3">
+                        <span class="p-title">🌋 Supervolcano</span>
+                        <span class="p-desc">Caldera ash &amp; shockwave</span>
+                    </button>
+                    <button class="preset-card" data-preset="4">
+                        <span class="p-title">❄️ Snowball Earth</span>
+                        <span class="p-desc">Cryosphere ice-albedo</span>
+                    </button>
+                    <button class="preset-card" data-preset="5">
+                        <span class="p-title">🪐 Jupiter Red Spot</span>
+                        <span class="p-desc">Zonal bands &amp; vortex</span>
+                    </button>
+                    <button class="preset-card" data-preset="6">
+                        <span class="p-title">🔥 Heat Dome</span>
+                        <span class="p-desc">Blocking high &amp; drought</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Visualization Layer & Overlays -->
+            <div class="panel-section">
+                <div class="section-header">
+                    <span class="section-title">📡 Atmospheric Data Layer</span>
+                    <span class="section-badge">10 Fields</span>
+                </div>
+                <div class="control-row">
+                    <select id="layerSelect" aria-label="Select Atmospheric Data Layer">
+                        <option value="temp">🌡️ Surface Temperature (°C)</option>
+                        <option value="pressure">🧭 Sea-Level Pressure (hPa)</option>
+                        <option value="wind">💨 Wind Speed &amp; Jet Streams (m/s)</option>
+                        <option value="precip">🌧️ Moisture &amp; Precipitation Radar</option>
+                        <option value="vort">🌀 Relative Vorticity (ζ Cyclonic)</option>
+                        <option value="aero">🌋 Volcanic Ash &amp; Aerosols (AOD)</option>
+                        <option value="ice">🧊 Cryosphere Sea-Ice &amp; Glaciers</option>
+                        <option value="sat">🛰️ True-Color Satellite Composite</option>
+                    </select>
+                </div>
+
+                <div class="legend-box">
+                    <div id="legendBar" class="legend-gradient"></div>
+                    <div class="legend-scale">
+                        <span id="legendMin">-25°C</span>
+                        <span id="legendMid">15°C</span>
+                        <span id="legendMax">+45°C</span>
+                    </div>
+                </div>
+
+                <div class="toggle-grid">
+                    <label class="toggle-item">
+                        <input type="checkbox" id="chkParticles" checked>
+                        <span>Wind Particles</span>
+                    </label>
+                    <label class="toggle-item">
+                        <input type="checkbox" id="chkVectors">
+                        <span>Wind Arrows</span>
+                    </label>
+                    <label class="toggle-item">
+                        <input type="checkbox" id="chkIsobars" checked>
+                        <span>Isobars (hPa)</span>
+                    </label>
+                    <label class="toggle-item">
+                        <input type="checkbox" id="chkTrackers" checked>
+                        <span>Storm Tracker</span>
+                    </label>
+                    <label class="toggle-item">
+                        <input type="checkbox" id="chkSmooth" checked>
+                        <span>Bilinear Smooth</span>
+                    </label>
+                    <label class="toggle-item">
+                        <input type="checkbox" id="chkGrid" checked>
+                        <span>Lat/Lon Grid</span>
+                    </label>
+                </div>
+            </div>
+
+            <!-- Interactive Brush & Sonde Mode -->
+            <div class="panel-section">
+                <div class="section-header">
+                    <span class="section-title">🖌️ Canvas Interaction Tool</span>
+                </div>
+
+                <div class="mode-switch">
+                    <button id="modeBrushBtn" class="mode-btn active">🖌️ Paint Weather</button>
+                    <button id="modeProbeBtn" class="mode-btn">🎈 Weather Sonde</button>
+                </div>
+
+                <div id="brushControls">
+                    <div class="control-row">
+                        <select id="brushSelect" aria-label="Select Fortran Brush Tool">
+                            <optgroup label="Synoptic Systems">
+                                <option value="7">🌀 Spawn Tropical Cyclone Vortex</option>
+                                <option value="1">➕ High-Pressure Anticyclone (+hPa)</option>
+                                <option value="-1">➖ Low-Pressure Trough (-hPa)</option>
+                                <option value="6">💨 Westerly Jet Stream Burst (+U)</option>
+                                <option value="-6">💨 Easterly Trade Wind Burst (-U)</option>
+                            </optgroup>
+                            <optgroup label="Thermodynamics &amp; Cryosphere">
+                                <option value="2">🔥 Inject Thermal Plume (+Temp)</option>
+                                <option value="-2">❄️ Polar Vortex Blast (-Temp / +Ice)</option>
+                            </optgroup>
+                            <optgroup label="Hydrology &amp; Aerosols">
+                                <option value="3">💧 Seed Tropical Moisture (+Clouds)</option>
+                                <option value="-3">☀️ Dry Foehn Desiccation (-Clouds)</option>
+                                <option value="5">🌋 Erupt Volcanic Ash Plume (+AOD)</option>
+                                <option value="-5">🌿 Atmospheric Rainout Scrubber (-AOD)</option>
+                            </optgroup>
+                            <optgroup label="Planetary Orography">
+                                <option value="4">⛰️ Raise Mountain Cordillera (+Z)</option>
+                                <option value="-4">🌊 Carve Ocean Basin / Trench (-Z)</option>
+                            </optgroup>
+                        </select>
+                    </div>
+
+                    <div class="control-row">
+                        <div class="label-flex">
+                            <label for="brushRadius">Brush Radius (Fortran Grid)</label>
+                            <span id="brushRadiusVal" class="label-val">10 cells</span>
+                        </div>
+                        <input type="range" id="brushRadius" min="2" max="24" value="10">
+                    </div>
+
+                    <div class="control-row">
+                        <div class="label-flex">
+                            <label for="brushStrength">Brush Intensity</label>
+                            <span id="brushStrengthVal" class="label-val">1.4x</span>
+                        </div>
+                        <input type="range" id="brushStrength" min="2" max="30" value="14">
                     </div>
                 </div>
             </div>
 
-            <div class="control-group" style="margin-top: 20px;">
-                <label class="checkbox-wrapper">
-                    <input type="checkbox" id="showWind" checked>
-                    Overlay Wind Vectors (Velocity)
-                </label>
-            </div>
-            <div class="control-group">
-                <label class="checkbox-wrapper">
-                    <input type="checkbox" id="smoothRender">
-                    Smooth Rendering (Bilinear)
-                </label>
-            </div>
-        </div>
+            <!-- Planetary Physics Parameters in Fortran -->
+            <div class="panel-section">
+                <div class="section-header">
+                    <span class="section-title">🪐 Fortran Planetary Forcing</span>
+                </div>
 
-        <div class="section">
-            <div class="section-title">Interactive Tools (Brush)</div>
-            
-            <div class="control-group">
-                <label for="brushType">Tool Selection</label>
-                <select id="brushType">
-                    <optgroup label="Atmosphere">
-                        <option value="1">➕ High Pressure (Anticyclone)</option>
-                        <option value="-1">➖ Low Pressure (Cyclone)</option>
-                    </optgroup>
-                    <optgroup label="Thermodynamics">
-                        <option value="2">🔥 Inject Heat</option>
-                        <option value="-2">❄️ Inject Cold</option>
-                    </optgroup>
-                    <optgroup label="Hydrology">
-                        <option value="3">💧 Add Moisture (Lake/Ocean)</option>
-                    </optgroup>
-                    <optgroup label="Geology">
-                        <option value="4">⛰️ Raise Mountain</option>
-                        <option value="-4">🕳️ Dig Trench</option>
-                    </optgroup>
-                </select>
-            </div>
-            
-            <div class="control-group">
-                <label for="brushSize">Brush Size</label>
-                <input type="range" id="brushSize" min="1" max="10" value="5">
-            </div>
-        </div>
-    </div>
+                <div class="control-row">
+                    <div class="label-flex">
+                        <label for="paramSolar">Solar Insolation Multiplier</label>
+                        <span id="paramSolarVal" class="label-val">1.00×</span>
+                    </div>
+                    <input type="range" id="paramSolar" min="50" max="160" value="100">
+                </div>
 
-    <div class="workspace">
-        <div class="status-badge">
-            <div id="statusDot" class="indicator"></div>
-            <span id="statusText">Paused</span>
-        </div>
-        
-        <div class="canvas-wrapper">
-            <!-- Canvas is logical 100x100, rendered at 600x600 -->
-            <canvas id="simCanvas" width="100" height="100" style="width: 600px; height: 600px;"></canvas>
-        </div>
-        
-        <div class="instructions">
-            <strong>Pro Tip:</strong> Click and drag on the canvas to paint continuously using the selected interactive tool. The simulation reacts to terrain and thermal changes in real-time. Turn on <strong>Smooth Rendering</strong> for a fluid look.
-        </div>
-    </div>
+                <div class="control-row">
+                    <div class="label-flex">
+                        <label for="paramCoriolis">Coriolis Rotation (Ω)</label>
+                        <span id="paramCoriolisVal" class="label-val">1.00×</span>
+                    </div>
+                    <input type="range" id="paramCoriolis" min="0" max="240" value="100">
+                </div>
+
+                <div class="control-row">
+                    <div class="label-flex">
+                        <label for="paramCo2">Greenhouse Forcing (CO₂)</label>
+                        <span id="paramCo2Val" class="label-val">1.00×</span>
+                    </div>
+                    <input type="range" id="paramCo2" min="50" max="240" value="100">
+                </div>
+
+                <div class="control-row">
+                    <div class="label-flex">
+                        <label for="paramDiff">Eddy Turbulent Diffusion</label>
+                        <span id="paramDiffVal" class="label-val">1.00×</span>
+                    </div>
+                    <input type="range" id="paramDiff" min="25" max="180" value="100">
+                </div>
+            </div>
+
+        </aside>
+
+        <!-- CENTER STAGE: Interactive Dual-Canvas Viewport & HUD -->
+        <section id="centerStage" class="center-stage mob-active">
+
+            <div class="hud-bar">
+                <div class="hud-group">
+                    <div class="hud-kv"><span>Cursor:</span> <strong id="hudCoords">0.0°N, 0.0°E</strong></div>
+                    <div class="hud-kv"><span>Field:</span> <strong id="hudValue">--</strong></div>
+                    <div class="hud-kv"><span>Wind:</span> <strong id="hudWind">-- m/s</strong></div>
+                </div>
+                <div class="hud-group">
+                    <div class="hud-kv"><span>Cyclone Eye:</span> <strong id="hudStorm">(50, 50) 1013 hPa</strong></div>
+                </div>
+            </div>
+
+            <div class="canvas-frame" id="canvasContainer">
+                <!-- Base pixel buffer (300x300 bilinear upscaled from 100x100 Fortran grid) -->
+                <canvas id="baseCanvas" width="300" height="300"></canvas>
+                <!-- High-DPI vector overlay for 60fps wind particles, isobars, storm reticle & sonde pin -->
+                <canvas id="overlayCanvas" width="600" height="600"></canvas>
+            </div>
+
+            <div class="stage-footer">
+                <div>
+                    <kbd>Space</kbd> Run/Pause &nbsp;
+                    <kbd>S</kbd> Step &nbsp;
+                    <kbd>R</kbd> Reset &nbsp;
+                    <kbd>1-8</kbd> Layers &nbsp;
+                    <kbd>Shift+Click</kbd> Deploy Sonde
+                </div>
+                <div id="engineFoot">Fortran 2018 ISO_C_BINDING • 100×100 Grid</div>
+            </div>
+
+        </section>
+
+        <!-- RIGHT PANEL: Global Telemetry, Sparkline History & Weather Sonde 24h Forecast -->
+        <aside id="rightPanel" class="panel panel-right">
+
+            <!-- Global Planetary Telemetry -->
+            <div class="panel-section">
+                <div class="section-header">
+                    <span class="section-title">📊 Global Fortran Telemetry</span>
+                    <span id="presetBadge" class="section-badge">Preset #1</span>
+                </div>
+
+                <div class="kpi-grid">
+                    <div class="kpi-card">
+                        <div class="kpi-label">Global Mean Temp</div>
+                        <div class="kpi-val" id="kpiTempMean">19.1°C</div>
+                        <div class="kpi-sub" id="kpiTempRange">Min 3.0° / Max 31.0°</div>
+                    </div>
+                    <div class="kpi-card">
+                        <div class="kpi-label">Peak Wind Speed</div>
+                        <div class="kpi-val" id="kpiWindMax">11.8 m/s</div>
+                        <div class="kpi-sub" id="kpiWindMean">Mean: 4.2 m/s</div>
+                    </div>
+                    <div class="kpi-card">
+                        <div class="kpi-label">Min Core Pressure</div>
+                        <div class="kpi-val" id="kpiPMin">1005 hPa</div>
+                        <div class="kpi-sub" id="kpiPMax">High: 1020 hPa</div>
+                    </div>
+                    <div class="kpi-card">
+                        <div class="kpi-label">Cloud / Ice Cover</div>
+                        <div class="kpi-val" id="kpiCloudIce">14% / 0%</div>
+                        <div class="kpi-sub" id="kpiRainMean">Precip: 0.00 mm/h</div>
+                    </div>
+                    <div class="kpi-card">
+                        <div class="kpi-label">Kinetic Energy</div>
+                        <div class="kpi-val" id="kpiEnergy">0.390</div>
+                        <div class="kpi-sub" id="kpiEnstrophy">Enstrophy: 0.0058</div>
+                    </div>
+                    <div class="kpi-card">
+                        <div class="kpi-label">Aerosol Optical Depth</div>
+                        <div class="kpi-val" id="kpiAero">0.000</div>
+                        <div class="kpi-sub" id="kpiAlertSub">Air Quality: Nominal</div>
+                    </div>
+                </div>
+
+                <div class="chart-card" style="margin-top: 10px;">
+                    <div class="label-flex" style="margin-bottom: 4px;">
+                        <span>Time-Series History (Temp °C &amp; Max Wind)</span>
+                        <span style="color: var(--accent); font-family: var(--font-mono); font-size: 0.68rem;">FORTRAN RING-BUFFER</span>
+                    </div>
+                    <canvas id="historyChart" class="chart-canvas" width="310" height="110"></canvas>
+                </div>
+            </div>
+
+            <!-- Weather Sonde & 24h Numerical Forecast -->
+            <div class="panel-section">
+                <div class="section-header">
+                    <span class="section-title">🎈 Fortran Weather Sonde</span>
+                    <span class="section-badge">Click Map to Probe</span>
+                </div>
+
+                <div class="sonde-header">
+                    <div>
+                        <div class="sonde-coords" id="sondeCoords">17.3°N, 1.8°E (50, 40)</div>
+                        <div class="sonde-biome" id="sondeBiome">Warm Tropical Ocean</div>
+                    </div>
+                    <button id="refreshSondeBtn" class="btn-sm">↻ Probe</button>
+                </div>
+
+                <div class="sonde-table">
+                    <div class="sonde-cell"><span>Temp / Dew</span><strong id="sondeTemp">28.2°C / 14.8°C</strong></div>
+                    <div class="sonde-cell"><span>Pressure</span><strong id="sondePress">1014.5 hPa</strong></div>
+                    <div class="sonde-cell"><span>Wind</span><strong id="sondeWind">0.8 m/s E (Bft 0)</strong></div>
+                    <div class="sonde-cell"><span>Humidity</span><strong id="sondeHum">32.9%</strong></div>
+                    <div class="sonde-cell"><span>Rain Rate</span><strong id="sondeRain">0.00 mm/h</strong></div>
+                    <div class="sonde-cell"><span>Elevation</span><strong id="sondeElev">0.00 km</strong></div>
+                    <div class="sonde-cell"><span>Vorticity ζ</span><strong id="sondeVort">+0.129</strong></div>
+                    <div class="sonde-cell"><span>Air Quality</span><strong id="sondeAqi">AQI 15</strong></div>
+                </div>
+
+                <div class="risk-bar-wrap">
+                    <div class="label-flex">
+                        <span id="sondeRiskLabel">MODERATE INSTABILITY</span>
+                        <span id="sondeCapeVal" class="label-val">CAPE Index: 43/100</span>
+                    </div>
+                    <div class="risk-track">
+                        <div id="sondeRiskFill" class="risk-fill" style="width: 43%;"></div>
+                    </div>
+                </div>
+
+                <div class="chart-card">
+                    <div class="label-flex" style="margin-bottom: 4px;">
+                        <span>24-Hour Fortran Numerical Forecast (+3h..+24h)</span>
+                        <span style="color: var(--emerald); font-family: var(--font-mono); font-size: 0.68rem;">PROGNOSIS</span>
+                    </div>
+                    <canvas id="forecastChart" class="chart-canvas" width="310" height="115"></canvas>
+                </div>
+            </div>
+
+        </aside>
+
+    </main>
+
+    <!-- Mobile Bottom Navigation -->
+    <nav class="mobile-tabs" aria-label="Mobile Workspace Navigation">
+        <button class="mobile-tab-btn active" data-target="centerStage">🗺️ Map &amp; HUD</button>
+        <button class="mobile-tab-btn" data-target="leftPanel">🎛️ Controls &amp; Brush</button>
+        <button class="mobile-tab-btn" data-target="rightPanel">🎈 Sonde &amp; Stats</button>
+    </nav>
 
     <script>
-        const canvas = document.getElementById('simCanvas');
-        const ctx = canvas.getContext('2d');
-        
-        // UI Elements
-        const viewMode = document.getElementById('viewMode');
-        const brushType = document.getElementById('brushType');
-        const brushSize = document.getElementById('brushSize');
-        const showWind = document.getElementById('showWind');
-        const smoothRender = document.getElementById('smoothRender');
-        const legendBar = document.getElementById('legendBar');
-        const legendMin = document.getElementById('legendMin');
-        const legendMax = document.getElementById('legendMax');
-        
+    (() => {
+        // --- DOM References ---
+        const baseCanvas = document.getElementById('baseCanvas');
+        const baseCtx = baseCanvas.getContext('2d');
+        const overlayCanvas = document.getElementById('overlayCanvas');
+        const overCtx = overlayCanvas.getContext('2d');
+        const historyCanvas = document.getElementById('historyChart');
+        const histCtx = historyCanvas.getContext('2d');
+        const forecastCanvas = document.getElementById('forecastChart');
+        const fcCtx = forecastCanvas.getContext('2d');
+
         const startBtn = document.getElementById('startBtn');
-        const stopBtn = document.getElementById('stopBtn');
+        const pauseBtn = document.getElementById('pauseBtn');
         const stepBtn = document.getElementById('stepBtn');
         const resetBtn = document.getElementById('resetBtn');
+        const substepsRange = document.getElementById('substepsRange');
+        const substepsVal = document.getElementById('substepsVal');
+
+        const layerSelect = document.getElementById('layerSelect');
+        const legendBar = document.getElementById('legendBar');
+        const legendMin = document.getElementById('legendMin');
+        const legendMid = document.getElementById('legendMid');
+        const legendMax = document.getElementById('legendMax');
+
+        const chkParticles = document.getElementById('chkParticles');
+        const chkVectors = document.getElementById('chkVectors');
+        const chkIsobars = document.getElementById('chkIsobars');
+        const chkTrackers = document.getElementById('chkTrackers');
+        const chkSmooth = document.getElementById('chkSmooth');
+        const chkGrid = document.getElementById('chkGrid');
+
+        const modeBrushBtn = document.getElementById('modeBrushBtn');
+        const modeProbeBtn = document.getElementById('modeProbeBtn');
+        const brushSelect = document.getElementById('brushSelect');
+        const brushRadius = document.getElementById('brushRadius');
+        const brushRadiusVal = document.getElementById('brushRadiusVal');
+        const brushStrength = document.getElementById('brushStrength');
+        const brushStrengthVal = document.getElementById('brushStrengthVal');
+
+        const paramSolar = document.getElementById('paramSolar');
+        const paramSolarVal = document.getElementById('paramSolarVal');
+        const paramCoriolis = document.getElementById('paramCoriolis');
+        const paramCoriolisVal = document.getElementById('paramCoriolisVal');
+        const paramCo2 = document.getElementById('paramCo2');
+        const paramCo2Val = document.getElementById('paramCo2Val');
+        const paramDiff = document.getElementById('paramDiff');
+        const paramDiffVal = document.getElementById('paramDiffVal');
+
         const statusDot = document.getElementById('statusDot');
-        const statusText = document.getElementById('statusText');
-        
-        let running = false;
-        let animationId;
-        // Image data for fast pixel manipulation
-        let imageData = ctx.createImageData(canvas.width, canvas.height);
-        
-        // --- UI Updates ---
-        
-        function updateStatus(isRunning) {
-            if(isRunning) {
-                statusDot.classList.add('active');
-                statusText.innerText = "Running (Real-time)";
-                startBtn.disabled = true;
-                stopBtn.disabled = false;
-                stepBtn.disabled = true;
-            } else {
-                statusDot.classList.remove('active');
-                statusText.innerText = "Paused";
-                startBtn.disabled = false;
-                stopBtn.disabled = true;
-                stepBtn.disabled = false;
-            }
+        const statusLabel = document.getElementById('statusLabel');
+        const tickLabel = document.getElementById('tickLabel');
+        const alertBadge = document.getElementById('alertBadge');
+        const alertText = document.getElementById('alertText');
+
+        const hudCoords = document.getElementById('hudCoords');
+        const hudValue = document.getElementById('hudValue');
+        const hudWind = document.getElementById('hudWind');
+        const hudStorm = document.getElementById('hudStorm');
+
+        // --- State ---
+        let simRunning = false;
+        let fetchInFlight = false;
+        let simTimer = null;
+        let currentPreset = 1;
+        let interactionMode = 'brush'; // 'brush' or 'probe'
+        let latestData = null;
+        let latestProbe = null;
+        let probePos = { x: 50, y: 40 };
+        let hoverPos = null;
+
+        // Offscreen 100x100 ImageData for crisp or bilinear-interpolated rendering
+        const offCanvas = document.createElement('canvas');
+        offCanvas.width = 100;
+        offCanvas.height = 100;
+        const offCtx = offCanvas.getContext('2d');
+        const gridImageData = offCtx.createImageData(100, 100);
+
+        // 220 Animated Wind Streamline Particles
+        const NUM_PARTICLES = 220;
+        const particles = [];
+        for (let i = 0; i < NUM_PARTICLES; i++) {
+            particles.push({
+                x: Math.random() * 100,
+                y: Math.random() * 100,
+                age: Math.floor(Math.random() * 75),
+                maxAge: 65 + Math.floor(Math.random() * 45),
+                px: 0,
+                py: 0
+            });
         }
 
-        smoothRender.addEventListener('change', (e) => {
-            canvas.style.imageRendering = e.target.checked ? 'auto' : 'pixelated';
-        });
-
-        viewMode.addEventListener('change', () => {
-            const v = viewMode.value;
-            if(v === 'temp') {
-                legendBar.style.background = 'linear-gradient(to right, #1e3a8a, #ffffff, #991b1b)';
-                legendMin.innerText = "Cold (0°C)"; legendMax.innerText = "Hot (40°C)";
-            } else if(v === 'pressure') {
-                legendBar.style.background = 'linear-gradient(to right, #0f172a, #0ea5e9, #ffffff)';
-                legendMin.innerText = "Low (Storm)"; legendMax.innerText = "High (Clear)";
-            } else if(v === 'moisture') {
-                legendBar.style.background = 'linear-gradient(to right, #1e293b, #94a3b8, #3b82f6)';
-                legendMin.innerText = "Dry"; legendMax.innerText = "Heavy Rain";
-            } else if(v === 'terrain') {
-                legendBar.style.background = 'linear-gradient(to right, #064e3b, #d97706, #f8fafc)';
-                legendMin.innerText = "Sea Level"; legendMax.innerText = "High Peaks";
+        // --- Color Palettes & Layer Legends ---
+        const LAYER_META = {
+            temp: {
+                gradient: 'linear-gradient(90deg, #312e81, #0284c7, #10b981, #facc15, #ef4444, #7f1d1d)',
+                min: '-25°C', mid: '+15°C', max: '+48°C', unit: '°C'
+            },
+            pressure: {
+                gradient: 'linear-gradient(90deg, #4c1d95, #2563eb, #06b6d4, #f8fafc, #f59e0b)',
+                min: '965 hPa', mid: '1013 hPa', max: '1045 hPa', unit: 'hPa'
+            },
+            wind: {
+                gradient: 'linear-gradient(90deg, #0f172a, #0369a1, #10b981, #eab308, #f43f5e, #d946ef)',
+                min: '0 m/s', mid: '20 m/s', max: '45+ m/s', unit: 'm/s'
+            },
+            precip: {
+                gradient: 'linear-gradient(90deg, #0f172a, #334155, #38bdf8, #2563eb, #a855f7, #f43f5e)',
+                min: 'Dry', mid: 'Clouds', max: 'Heavy Rain', unit: 'mm/h'
+            },
+            vort: {
+                gradient: 'linear-gradient(90deg, #1d4ed8, #0f172a, #dc2626)',
+                min: '-1.5 (Anticyclone)', mid: '0.0', max: '+1.5 (Cyclone)', unit: 's⁻¹'
+            },
+            aero: {
+                gradient: 'linear-gradient(90deg, #0f172a, #57534e, #d97706, #ef4444, #fde047)',
+                min: '0.0 Clean', mid: '1.5 Haze', max: '4.5+ Ash Plume', unit: 'AOD'
+            },
+            ice: {
+                gradient: 'linear-gradient(90deg, #082f49, #0284c7, #bae6fd, #ffffff)',
+                min: '0% Open Water', mid: '50% Pack Ice', max: '100% Glaciated', unit: '%'
+            },
+            sat: {
+                gradient: 'linear-gradient(90deg, #064e3b, #15803d, #a16207, #f8fafc)',
+                min: 'Deep Ocean', mid: 'Continents', max: 'Clouds & Peaks', unit: 'Sat'
             }
-            if(!running) fetchState();
-        });
+        };
 
-        // --- Color Mapping ---
-        
-        function setPixel(imgData, idx, r, g, b) {
-            const i = idx * 4;
-            imgData.data[i] = r;
-            imgData.data[i+1] = g;
-            imgData.data[i+2] = b;
-            imgData.data[i+3] = 255; // Alpha
+        function lerpColor(stops, t) {
+            const clamped = Math.max(0, Math.min(1, t));
+            const scaled = clamped * (stops.length - 1);
+            const idx = Math.min(stops.length - 2, Math.floor(scaled));
+            const frac = scaled - idx;
+            const c0 = stops[idx];
+            const c1 = stops[idx + 1];
+            return [
+                Math.round(c0[0] + (c1[0] - c0[0]) * frac),
+                Math.round(c0[1] + (c1[1] - c0[1]) * frac),
+                Math.round(c0[2] + (c1[2] - c0[2]) * frac)
+            ];
         }
 
-        function renderDataToCanvas(data) {
-            const nx = data.nx;
-            const ny = data.ny;
-            const mode = viewMode.value;
-            
-            // Map data to pixels
-            for (let i = 0; i < nx * ny; i++) {
-                let r, g, b;
-                
-                if (mode === 'temp') {
-                    // T: 0 to 40
-                    const norm = Math.max(0, Math.min(1, data.t[i] / 40.0));
-                    if(norm < 0.5) {
-                        const c = norm * 2;
-                        r = Math.floor(c * 255); g = Math.floor(c * 255); b = 255;
-                    } else {
-                        const c = (1 - norm) * 2;
-                        r = 255; g = Math.floor(c * 255); b = Math.floor(c * 255);
-                    }
-                } 
-                else if (mode === 'pressure') {
-                    // H: ~0.5 to 1.5 -> mapped 0 to 1
-                    const norm = Math.max(0, Math.min(1, (data.h[i] - 0.5) / 1.0));
-                    r = Math.floor(norm * 200); g = Math.floor(norm * 255); b = 255;
-                } 
-                else if (mode === 'moisture') {
-                    // Q: 0 to 2.0
-                    const norm = Math.max(0, Math.min(1, data.q[i] / 2.0));
-                    const base = 50 + (1-norm)*100;
-                    r = base; g = base; b = base + norm*105;
-                } 
-                else if (mode === 'terrain') {
-                    // Z: 0 to 1.0
-                    const z = data.z[i];
-                    if (z < 0.05) { r = 6; g = 78; b = 59; } // Sea level / flat
-                    else {
-                        const norm = Math.max(0, Math.min(1, z));
-                        r = Math.floor(80 + norm*150); g = Math.floor(100 - norm*50); b = Math.floor(20 + norm*200);
-                    }
-                }
-                
-                // Add soft shadows for mountains if not in terrain mode
-                if (mode !== 'terrain' && data.z[i] > 0.1) {
-                    const shadow = 1.0 - Math.min(0.5, data.z[i]);
-                    r = Math.floor(r * shadow);
-                    g = Math.floor(g * shadow);
-                    b = Math.floor(b * shadow);
-                }
+        const PALETTES = {
+            temp: [
+                [49, 46, 129], [2, 132, 199], [16, 185, 129],
+                [250, 204, 21], [239, 68, 68], [127, 29, 29]
+            ],
+            pressure: [
+                [76, 29, 149], [37, 99, 235], [6, 182, 212],
+                [241, 245, 249], [245, 158, 11]
+            ],
+            wind: [
+                [15, 23, 42], [3, 105, 161], [16, 185, 129],
+                [234, 179, 8], [244, 63, 94], [217, 70, 239]
+            ],
+            vort: [
+                [29, 78, 216], [30, 58, 138], [15, 23, 42],
+                [153, 27, 27], [244, 63, 94]
+            ],
+            aero: [
+                [15, 23, 42], [68, 64, 60], [217, 119, 6],
+                [239, 68, 68], [253, 224, 71]
+            ]
+        };
 
-                setPixel(imageData, i, r, g, b);
+        function updateLegendUI() {
+            const meta = LAYER_META[layerSelect.value] || LAYER_META.temp;
+            legendBar.style.background = meta.gradient;
+            legendMin.textContent = meta.min;
+            legendMid.textContent = meta.mid;
+            legendMax.textContent = meta.max;
+        }
+
+        // --- Render 100x100 Grid to Base Canvas ---
+        function renderBaseLayer(data) {
+            if (!data || !data.h) return;
+            const nx = data.nx || 100;
+            const ny = data.ny || 100;
+            const mode = layerSelect.value;
+            const pixels = gridImageData.data;
+
+            for (let j = 0; j < ny; j++) {
+                for (let i = 0; i < nx; i++) {
+                    const idx = j * nx + i;
+                    let r = 0, g = 0, b = 0;
+                    const z = data.z ? data.z[idx] : 0;
+                    const h = data.h[idx];
+                    const u = data.u[idx];
+                    const v = data.v[idx];
+                    const t = data.t[idx];
+                    const q = data.q[idx];
+                    const rain = data.rain ? data.rain[idx] : 0;
+                    const ice = data.ice ? data.ice[idx] : 0;
+                    const aero = data.aero ? data.aero[idx] : 0;
+                    const vort = data.vort ? data.vort[idx] : 0;
+
+                    if (mode === 'temp') {
+                        const norm = (t + 25.0) / 73.0;
+                        [r, g, b] = lerpColor(PALETTES.temp, norm);
+                    } else if (mode === 'pressure') {
+                        const pHpa = 1013.25 + (h - 1.0) * 85.0;
+                        const norm = (pHpa - 965.0) / 80.0;
+                        [r, g, b] = lerpColor(PALETTES.pressure, norm);
+                    } else if (mode === 'wind') {
+                        const spd = Math.sqrt(u * u + v * v) * 6.5;
+                        const norm = spd / 42.0;
+                        [r, g, b] = lerpColor(PALETTES.wind, norm);
+                    } else if (mode === 'precip') {
+                        const qNorm = Math.min(1, q / 2.2);
+                        r = Math.round(14 + qNorm * 110);
+                        g = Math.round(22 + qNorm * 130);
+                        b = Math.round(42 + qNorm * 165);
+                        if (rain > 0.08) {
+                            const rNorm = Math.min(1, rain / 10.0);
+                            r = Math.round(30 + rNorm * 215);
+                            g = Math.round(140 - rNorm * 90);
+                            b = 255;
+                        }
+                    } else if (mode === 'vort') {
+                        const norm = (vort + 1.4) / 2.8;
+                        [r, g, b] = lerpColor(PALETTES.vort, norm);
+                    } else if (mode === 'aero') {
+                        const norm = aero / 3.5;
+                        [r, g, b] = lerpColor(PALETTES.aero, norm);
+                    } else if (mode === 'ice') {
+                        if (z > 0.04) {
+                            r = 45; g = 60; b = 55;
+                        } else {
+                            r = 8; g = 47; b = 73;
+                        }
+                        if (ice > 0.02) {
+                            const ic = Math.min(1, ice);
+                            r = Math.round(r * (1 - ic) + 235 * ic);
+                            g = Math.round(g * (1 - ic) + 248 * ic);
+                            b = Math.round(b * (1 - ic) + 255 * ic);
+                        }
+                    } else if (mode === 'sat') {
+                        // Satellite composite: bathymetry/ocean + terrain + ice + clouds + ash
+                        if (z < 0.03) {
+                            const warm = Math.max(0, Math.min(1, (t + 5) / 38));
+                            r = Math.round(6 + warm * 10);
+                            g = Math.round(38 + warm * 38);
+                            b = Math.round(78 + warm * 45);
+                        } else if (z < 0.45) {
+                            const veg = Math.max(0, Math.min(1, q / 1.3));
+                            r = Math.round(115 - veg * 75);
+                            g = Math.round(105 + veg * 35);
+                            b = Math.round(58 - veg * 20);
+                        } else {
+                            const pk = Math.min(1, (z - 0.45) / 0.8);
+                            r = Math.round(110 + pk * 120);
+                            g = Math.round(95 + pk * 125);
+                            b = Math.round(85 + pk * 135);
+                        }
+                        if (ice > 0.1) {
+                            const ic = Math.min(1, ice);
+                            r = Math.round(r * (1 - ic) + 240 * ic);
+                            g = Math.round(g * (1 - ic) + 248 * ic);
+                            b = Math.round(b * (1 - ic) + 255 * ic);
+                        }
+                        const cloudAlpha = Math.max(0, Math.min(0.82, (q - 0.55) / 1.6));
+                        if (cloudAlpha > 0.02) {
+                            r = Math.round(r * (1 - cloudAlpha) + 245 * cloudAlpha);
+                            g = Math.round(g * (1 - cloudAlpha) + 248 * cloudAlpha);
+                            b = Math.round(b * (1 - cloudAlpha) + 255 * cloudAlpha);
+                        }
+                        if (aero > 0.15) {
+                            const aAlpha = Math.min(0.75, aero / 3.5);
+                            r = Math.round(r * (1 - aAlpha) + 217 * aAlpha);
+                            g = Math.round(g * (1 - aAlpha) + 119 * aAlpha);
+                            b = Math.round(b * (1 - aAlpha) + 36 * aAlpha);
+                        }
+                    }
+
+                    // Subtle hillshade relief from terrain slope (i+1 vs i-1)
+                    if (z > 0.03) {
+                        const ip = (i + 1) % nx;
+                        const im = (i - 1 + nx) % nx;
+                        const dz = (data.z[j * nx + ip] - data.z[j * nx + im]);
+                        const shade = Math.max(0.68, Math.min(1.28, 1.0 - dz * 1.4));
+                        r = Math.min(255, Math.max(0, Math.round(r * shade)));
+                        g = Math.min(255, Math.max(0, Math.round(g * shade)));
+                        b = Math.min(255, Math.max(0, Math.round(b * shade)));
+                    }
+
+                    const p = idx * 4;
+                    pixels[p] = r;
+                    pixels[p + 1] = g;
+                    pixels[p + 2] = b;
+                    pixels[p + 3] = 255;
+                }
             }
-            
-            ctx.putImageData(imageData, 0, 0);
 
-            // Render Wind Vectors
-            if (showWind.checked) {
-                // We draw vectors directly on the canvas using standard API
-                ctx.strokeStyle = 'rgba(255, 255, 255, 0.6)';
-                ctx.lineWidth = 0.5;
-                ctx.beginPath();
-                // Draw every 5th cell to prevent clutter
-                for (let j = 2; j < ny; j += 5) {
-                    for (let i = 2; i < nx; i += 5) {
+            offCtx.putImageData(gridImageData, 0, 0);
+            baseCtx.imageSmoothingEnabled = chkSmooth.checked;
+            baseCtx.imageSmoothingQuality = 'high';
+            baseCtx.clearRect(0, 0, baseCanvas.width, baseCanvas.height);
+            baseCtx.drawImage(offCanvas, 0, 0, baseCanvas.width, baseCanvas.height);
+        }
+
+        // --- 60 FPS Overlay Renderer (Particles, Isobars, Vectors, Storm Reticle, Sonde Pin) ---
+        function renderOverlayFrame() {
+            const W = overlayCanvas.width;
+            const H = overlayCanvas.height;
+            overCtx.clearRect(0, 0, W, H);
+
+            if (!latestData || !latestData.u) {
+                requestAnimationFrame(renderOverlayFrame);
+                return;
+            }
+
+            const nx = latestData.nx || 100;
+            const ny = latestData.ny || 100;
+            const scaleX = W / nx;
+            const scaleY = H / ny;
+
+            // 1. Lat/Lon Grid & Coastline Contours
+            if (chkGrid.checked) {
+                overCtx.strokeStyle = 'rgba(148, 163, 184, 0.14)';
+                overCtx.lineWidth = 1;
+                overCtx.beginPath();
+                for (let g = 20; g < 100; g += 20) {
+                    overCtx.moveTo(g * scaleX, 0);
+                    overCtx.lineTo(g * scaleX, H);
+                    overCtx.moveTo(0, g * scaleY);
+                    overCtx.lineTo(W, g * scaleY);
+                }
+                overCtx.stroke();
+
+                // Equator line
+                overCtx.strokeStyle = 'rgba(56, 189, 248, 0.28)';
+                overCtx.beginPath();
+                overCtx.moveTo(0, H * 0.5);
+                overCtx.lineTo(W, H * 0.5);
+                overCtx.stroke();
+
+                // Terrain coastline contour (z = 0.04)
+                overCtx.fillStyle = 'rgba(255, 255, 255, 0.25)';
+                for (let j = 1; j < ny - 1; j++) {
+                    for (let i = 1; i < nx - 1; i++) {
                         const idx = j * nx + i;
-                        const u = data.u[idx];
-                        const v = data.v[idx];
-                        const speed = Math.sqrt(u*u + v*v);
-                        
-                        if (speed > 0.05) {
-                            // Scale vector visually
-                            const ax = u * 4.0;
-                            const ay = v * 4.0;
-                            
-                            ctx.moveTo(i, j);
-                            ctx.lineTo(i + ax, j + ay);
-                            
-                            // Arrowhead
-                            const headlen = 1.0; 
-                            const angle = Math.atan2(ay, ax);
-                            ctx.lineTo(i + ax - headlen * Math.cos(angle - Math.PI / 6), 
-                                       j + ay - headlen * Math.sin(angle - Math.PI / 6));
-                            ctx.moveTo(i + ax, j + ay);
-                            ctx.lineTo(i + ax - headlen * Math.cos(angle + Math.PI / 6), 
-                                       j + ay - headlen * Math.sin(angle + Math.PI / 6));
+                        const isLand = latestData.z[idx] >= 0.04;
+                        if (isLand && (
+                            latestData.z[idx - 1] < 0.04 ||
+                            latestData.z[idx + 1] < 0.04 ||
+                            latestData.z[idx - nx] < 0.04 ||
+                            latestData.z[idx + nx] < 0.04
+                        )) {
+                            overCtx.fillRect(i * scaleX, j * scaleY, 2, 2);
                         }
                     }
                 }
-                ctx.stroke();
+            }
+
+            // 2. Pressure Isobars (985, 1000, 1013, 1025 hPa threshold contours)
+            if (chkIsobars.checked) {
+                const levels = [0.72, 0.88, 1.00, 1.14, 1.28];
+                overCtx.fillStyle = 'rgba(226, 232, 240, 0.35)';
+                for (let l = 0; l < levels.length; l++) {
+                    const lv = levels[l];
+                    for (let j = 1; j < ny - 1; j++) {
+                        for (let i = 1; i < nx - 1; i++) {
+                            const idx = j * nx + i;
+                            const c = latestData.h[idx] >= lv;
+                            if (c !== (latestData.h[idx + 1] >= lv) || c !== (latestData.h[idx + nx] >= lv)) {
+                                overCtx.fillRect(i * scaleX, j * scaleY, 1.6, 1.6);
+                            }
+                        }
+                    }
+                }
+            }
+
+            // 3. Animated Wind Streamline Particles
+            if (chkParticles.checked) {
+                overCtx.strokeStyle = 'rgba(255, 255, 255, 0.72)';
+                overCtx.lineWidth = 1.6;
+                overCtx.beginPath();
+
+                for (let p = 0; p < particles.length; p++) {
+                    const pt = particles[p];
+                    const gi = Math.max(0, Math.min(nx - 1, Math.floor(pt.x)));
+                    const gj = Math.max(0, Math.min(ny - 1, Math.floor(pt.y)));
+                    const idx = gj * nx + gi;
+                    const u = latestData.u[idx] || 0;
+                    const v = latestData.v[idx] || 0;
+
+                    pt.px = pt.x;
+                    pt.py = pt.y;
+                    pt.x += u * 0.22;
+                    pt.y += v * 0.22;
+                    pt.age++;
+
+                    // Wrap horizontally, respawn if out of Y bounds or old
+                    if (pt.x < 0 || pt.x >= nx || pt.y < 1 || pt.y >= ny - 1 || pt.age > pt.maxAge) {
+                        pt.x = Math.random() * nx;
+                        pt.y = 1 + Math.random() * (ny - 2);
+                        pt.px = pt.x;
+                        pt.py = pt.y;
+                        pt.age = 0;
+                    } else {
+                        overCtx.moveTo(pt.px * scaleX, pt.py * scaleY);
+                        overCtx.lineTo(pt.x * scaleX, pt.y * scaleY);
+                    }
+                }
+                overCtx.stroke();
+            }
+
+            // 4. Wind Velocity Vector Arrows
+            if (chkVectors.checked) {
+                overCtx.strokeStyle = 'rgba(56, 189, 248, 0.78)';
+                overCtx.lineWidth = 1.2;
+                overCtx.beginPath();
+                for (let j = 3; j < ny; j += 5) {
+                    for (let i = 3; i < nx; i += 5) {
+                        const idx = j * nx + i;
+                        const u = latestData.u[idx];
+                        const v = latestData.v[idx];
+                        const spd = Math.sqrt(u * u + v * v);
+                        if (spd > 0.08) {
+                            const cx = i * scaleX;
+                            const cy = j * scaleY;
+                            const ex = cx + u * 8.5;
+                            const ey = cy + v * 8.5;
+                            overCtx.moveTo(cx, cy);
+                            overCtx.lineTo(ex, ey);
+                            const ang = Math.atan2(ey - cy, ex - cx);
+                            overCtx.lineTo(ex - 4 * Math.cos(ang - 0.5), ey - 4 * Math.sin(ang - 0.5));
+                            overCtx.moveTo(ex, ey);
+                            overCtx.lineTo(ex - 4 * Math.cos(ang + 0.5), ey - 4 * Math.sin(ang + 0.5));
+                        }
+                    }
+                }
+                overCtx.stroke();
+            }
+
+            // 5. Storm Eye (Low Pressure L) & Heat Max (H) Trackers from Fortran Telemetry
+            if (chkTrackers.checked && latestData.meta) {
+                const sx = (latestData.meta.storm_x + 0.5) * scaleX;
+                const sy = (latestData.meta.storm_y + 0.5) * scaleY;
+
+                overCtx.strokeStyle = '#fb7185';
+                overCtx.lineWidth = 2;
+                overCtx.beginPath();
+                overCtx.arc(sx, sy, 12, 0, Math.PI * 2);
+                overCtx.stroke();
+
+                overCtx.fillStyle = '#fb7185';
+                overCtx.font = 'bold 12px monospace';
+                overCtx.textAlign = 'center';
+                overCtx.textBaseline = 'middle';
+                overCtx.fillText('L', sx, sy);
+
+                const hx = (latestData.meta.heat_x + 0.5) * scaleX;
+                const hy = (latestData.meta.heat_y + 0.5) * scaleY;
+                overCtx.strokeStyle = '#fbbf24';
+                overCtx.beginPath();
+                overCtx.arc(hx, hy, 10, 0, Math.PI * 2);
+                overCtx.stroke();
+                overCtx.fillStyle = '#fbbf24';
+                overCtx.fillText('H', hx, hy);
+            }
+
+            // 6. Active Sonde Probe Marker
+            if (probePos) {
+                const px = (probePos.x + 0.5) * scaleX;
+                const py = (probePos.y + 0.5) * scaleY;
+                overCtx.strokeStyle = '#38bdf8';
+                overCtx.lineWidth = 2;
+                overCtx.beginPath();
+                overCtx.arc(px, py, 8, 0, Math.PI * 2);
+                overCtx.moveTo(px - 13, py);
+                overCtx.lineTo(px + 13, py);
+                overCtx.moveTo(px, py - 13);
+                overCtx.lineTo(px, py + 13);
+                overCtx.stroke();
+            }
+
+            // 7. Brush Preview Circle on Hover
+            if (hoverPos && interactionMode === 'brush') {
+                const rad = parseInt(brushRadius.value, 10) * scaleX;
+                overCtx.strokeStyle = 'rgba(255, 255, 255, 0.55)';
+                overCtx.setLineDash([4, 4]);
+                overCtx.lineWidth = 1.5;
+                overCtx.beginPath();
+                overCtx.arc((hoverPos.x + 0.5) * scaleX, (hoverPos.y + 0.5) * scaleY, rad, 0, Math.PI * 2);
+                overCtx.stroke();
+                overCtx.setLineDash([]);
+            }
+
+            requestAnimationFrame(renderOverlayFrame);
+        }
+
+        // --- Update Telemetry KPIs & Sparkline Chart ---
+        function updateTelemetryUI(meta) {
+            if (!meta) return;
+            tickLabel.textContent = `Tick ${meta.tick} (${meta.tick * 3}h)`;
+            document.getElementById('presetBadge').textContent = `Preset #${meta.preset}`;
+
+            alertText.textContent = meta.alert_text || 'NOMINAL ATMOSPHERE';
+            alertBadge.className = 'alert-pill';
+            if (meta.alert_code > 0) {
+                alertBadge.classList.add(`warn-${meta.alert_code}`);
+            }
+
+            document.getElementById('kpiTempMean').textContent = `${meta.t_mean.toFixed(1)}°C`;
+            document.getElementById('kpiTempRange').textContent = `Min ${meta.t_min.toFixed(1)}° / Max ${meta.t_max.toFixed(1)}°`;
+            document.getElementById('kpiWindMax').textContent = `${(meta.wind_max * 6.5).toFixed(1)} m/s`;
+            document.getElementById('kpiWindMean').textContent = `Mean: ${(meta.wind_mean * 6.5).toFixed(1)} m/s`;
+            document.getElementById('kpiPMin').textContent = `${meta.p_min_hpa.toFixed(1)} hPa`;
+            document.getElementById('kpiPMax').textContent = `High: ${meta.p_max_hpa.toFixed(1)} hPa`;
+            document.getElementById('kpiCloudIce').textContent = `${meta.cloud_pct.toFixed(0)}% / ${meta.ice_pct.toFixed(0)}%`;
+            document.getElementById('kpiRainMean').textContent = `Precip: ${meta.rain_mean.toFixed(2)} mm/h`;
+            document.getElementById('kpiEnergy').textContent = meta.energy.toFixed(3);
+            document.getElementById('kpiEnstrophy').textContent = `Enstrophy: ${meta.enstrophy.toFixed(4)}`;
+            document.getElementById('kpiAero').textContent = meta.aero_mean.toFixed(3);
+            document.getElementById('kpiAlertSub').textContent = meta.aero_mean > 0.25 ? 'Volcanic Plume Active' : 'Air Quality: Nominal';
+
+            hudStorm.textContent = `(${meta.storm_x}, ${meta.storm_y}) ${meta.p_min_hpa.toFixed(0)} hPa`;
+
+            if (meta.history && meta.history.t) {
+                drawHistoryChart(meta.history);
             }
         }
 
-        // --- Network & Loop ---
+        function drawHistoryChart(history) {
+            const W = historyCanvas.width;
+            const H = historyCanvas.height;
+            histCtx.clearRect(0, 0, W, H);
 
-        async function fetchState() {
+            // Grid lines
+            histCtx.strokeStyle = 'rgba(148, 163, 184, 0.12)';
+            histCtx.lineWidth = 1;
+            for (let y = 20; y < H; y += 25) {
+                histCtx.beginPath();
+                histCtx.moveTo(0, y);
+                histCtx.lineTo(W, y);
+                histCtx.stroke();
+            }
+
+            const tArr = history.t || [];
+            const wArr = history.wind || [];
+            if (tArr.length < 2) return;
+
+            const drawSeries = (arr, minV, maxV, color) => {
+                histCtx.strokeStyle = color;
+                histCtx.lineWidth = 2;
+                histCtx.beginPath();
+                for (let i = 0; i < arr.length; i++) {
+                    const x = (i / Math.max(1, arr.length - 1)) * (W - 16) + 8;
+                    const norm = Math.max(0, Math.min(1, (arr[i] - minV) / Math.max(0.01, maxV - minV)));
+                    const y = H - 12 - norm * (H - 24);
+                    if (i === 0) histCtx.moveTo(x, y);
+                    else histCtx.lineTo(x, y);
+                }
+                histCtx.stroke();
+            };
+
+            drawSeries(tArr, -15, 45, '#38bdf8');
+            drawSeries(wArr, 0, 10, '#f43f5e');
+        }
+
+        // --- Weather Sonde Probe & 24h Numerical Forecast Chart ---
+        async function fetchProbe(x, y) {
+            probePos = { x: Math.max(0, Math.min(99, x)), y: Math.max(0, Math.min(99, y)) };
             try {
-                const res = await fetch('/api/simulate');
-                if(!res.ok) throw new Error("Server response not OK");
+                const res = await fetch(`/api/probe?x=${probePos.x}&y=${probePos.y}`);
+                if (!res.ok) return;
+                const d = await res.json();
+                latestProbe = d;
+
+                const latStr = `${Math.abs(d.lat).toFixed(1)}°${d.lat >= 0 ? 'N' : 'S'}`;
+                const lonStr = `${Math.abs(d.lon).toFixed(1)}°${d.lon >= 0 ? 'E' : 'W'}`;
+                document.getElementById('sondeCoords').textContent = `${latStr}, ${lonStr} (${d.x}, ${d.y})`;
+                document.getElementById('sondeBiome').textContent = d.biome;
+                document.getElementById('sondeTemp').textContent = `${d.temp_c.toFixed(1)}°C / ${d.dew_point_c.toFixed(1)}°C`;
+                document.getElementById('sondePress').textContent = `${d.pressure_hpa.toFixed(1)} hPa`;
+                document.getElementById('sondeWind').textContent = `${d.wind_ms.toFixed(1)} m/s ${d.wind_compass} (Bft ${d.beaufort})`;
+                document.getElementById('sondeHum').textContent = `${d.rel_humidity.toFixed(1)}%`;
+                document.getElementById('sondeRain').textContent = `${d.rain_mmh.toFixed(2)} mm/h`;
+                document.getElementById('sondeElev').textContent = `${d.elevation_km.toFixed(2)} km`;
+                document.getElementById('sondeVort').textContent = (d.vorticity >= 0 ? '+' : '') + d.vorticity.toFixed(3);
+                document.getElementById('sondeAqi').textContent = `AQI ${d.aqi}`;
+
+                document.getElementById('sondeRiskLabel').textContent = d.risk_label;
+                document.getElementById('sondeCapeVal').textContent = `CAPE Index: ${d.cape_risk.toFixed(0)}/100`;
+                document.getElementById('sondeRiskFill').style.width = `${Math.min(100, Math.max(4, d.cape_risk))}%`;
+
+                if (d.forecast_24h) {
+                    drawForecastChart(d.forecast_24h);
+                }
+            } catch (err) {
+                console.error('Probe error:', err);
+            }
+        }
+
+        function drawForecastChart(fc) {
+            const W = forecastCanvas.width;
+            const H = forecastCanvas.height;
+            fcCtx.clearRect(0, 0, W, H);
+
+            const temps = fc.temp_c || [];
+            const rains = fc.rain_mmh || [];
+            if (!temps.length) return;
+
+            const minT = Math.min(...temps) - 3;
+            const maxT = Math.max(...temps) + 3;
+
+            // Rain bars
+            for (let i = 0; i < rains.length; i++) {
+                const x = 18 + (i / (rains.length - 1)) * (W - 36);
+                const rH = Math.min(H - 30, (rains[i] / 12.0) * (H - 30));
+                if (rH > 1) {
+                    fcCtx.fillStyle = 'rgba(56, 189, 248, 0.32)';
+                    fcCtx.fillRect(x - 8, H - 18 - rH, 16, rH);
+                }
+            }
+
+            // Temperature curve
+            fcCtx.strokeStyle = '#10b981';
+            fcCtx.lineWidth = 2.2;
+            fcCtx.beginPath();
+            for (let i = 0; i < temps.length; i++) {
+                const x = 18 + (i / (temps.length - 1)) * (W - 36);
+                const norm = (temps[i] - minT) / Math.max(1, maxT - minT);
+                const y = H - 24 - norm * (H - 44);
+                if (i === 0) fcCtx.moveTo(x, y);
+                else fcCtx.lineTo(x, y);
+            }
+            fcCtx.stroke();
+
+            // Labels (+3h .. +24h & values)
+            fcCtx.fillStyle = '#cbd5e1';
+            fcCtx.font = '10px monospace';
+            fcCtx.textAlign = 'center';
+            for (let i = 0; i < temps.length; i += 2) {
+                const x = 18 + (i / (temps.length - 1)) * (W - 36);
+                const norm = (temps[i] - minT) / Math.max(1, maxT - minT);
+                const y = H - 24 - norm * (H - 44);
+                fcCtx.fillText(`${temps[i].toFixed(0)}°`, x, y - 6);
+                fcCtx.fillStyle = '#64748b';
+                fcCtx.fillText(`+${(i + 1) * 3}h`, x, H - 5);
+                fcCtx.fillStyle = '#cbd5e1';
+            }
+        }
+
+        // --- Network Fetching (Rate-Limit Safe 3.1 req/sec Max) ---
+        function setRunningState(running) {
+            simRunning = running;
+            if (running) {
+                statusDot.className = 'dot live';
+                statusLabel.textContent = 'Running';
+                startBtn.disabled = true;
+                pauseBtn.disabled = false;
+                stepBtn.disabled = true;
+            } else {
+                statusDot.className = 'dot';
+                statusLabel.textContent = 'Paused';
+                startBtn.disabled = false;
+                pauseBtn.disabled = true;
+                stepBtn.disabled = false;
+                if (simTimer) {
+                    clearTimeout(simTimer);
+                    simTimer = null;
+                }
+            }
+        }
+
+        async function fetchSimulationState(advanceSteps = 0) {
+            if (fetchInFlight) return;
+            fetchInFlight = true;
+            try {
+                const url = advanceSteps > 0
+                    ? `/api/simulate?steps=${advanceSteps}`
+                    : '/api/state';
+                const res = await fetch(url);
+                if (res.status === 429 || res.status === 503) {
+                    // Back off gracefully without crashing UI
+                    fetchInFlight = false;
+                    return;
+                }
+                if (!res.ok) throw new Error(`HTTP ${res.status}`);
                 const data = await res.json();
-                if(data.h) {
-                    renderDataToCanvas(data);
+                latestData = data;
+                renderBaseLayer(data);
+                if (data.meta) updateTelemetryUI(data.meta);
+            } catch (err) {
+                console.error('Simulation fetch error:', err);
+                setRunningState(false);
+                statusDot.className = 'dot err';
+                statusLabel.textContent = 'Reconnecting';
+            } finally {
+                fetchInFlight = false;
+            }
+        }
+
+        async function runLoop() {
+            if (!simRunning) return;
+            const steps = parseInt(substepsRange.value, 10) || 3;
+            await fetchSimulationState(steps);
+            if (simRunning) {
+                // 320ms interval = ~3.1 req/s, well below Nginx 5r/s rate limit!
+                simTimer = setTimeout(runLoop, 320);
+            }
+        }
+
+        // --- Pointer / Touch Interaction on Canvas (Throttled to respect Nginx limits) ---
+        let isPainting = false;
+        let lastBrushSentAt = 0;
+
+        function getCanvasGridCoords(clientX, clientY) {
+            const rect = overlayCanvas.getBoundingClientRect();
+            const gx = Math.max(0, Math.min(99, Math.floor(((clientX - rect.left) / rect.width) * 100)));
+            const gy = Math.max(0, Math.min(99, Math.floor(((clientY - rect.top) / rect.height) * 100)));
+            return { x: gx, y: gy };
+        }
+
+        function updateHoverReadout(gx, gy) {
+            hoverPos = { x: gx, y: gy };
+            const lat = 90 - (gy / 99) * 180;
+            const lon = -180 + (gx / 99) * 360;
+            hudCoords.textContent = `${Math.abs(lat).toFixed(1)}°${lat >= 0 ? 'N' : 'S'}, ${Math.abs(lon).toFixed(1)}°${lon >= 0 ? 'E' : 'W'}`;
+
+            if (latestData && latestData.h) {
+                const idx = gy * 100 + gx;
+                const mode = layerSelect.value;
+                if (mode === 'temp') hudValue.textContent = `${latestData.t[idx].toFixed(1)} °C`;
+                else if (mode === 'pressure') hudValue.textContent = `${(1013.25 + (latestData.h[idx] - 1) * 85).toFixed(1)} hPa`;
+                else if (mode === 'precip') hudValue.textContent = `Rain ${latestData.rain[idx].toFixed(2)} mm/h`;
+                else if (mode === 'vort') hudValue.textContent = `ζ ${latestData.vort[idx].toFixed(2)}`;
+                else if (mode === 'aero') hudValue.textContent = `AOD ${latestData.aero[idx].toFixed(2)}`;
+                else if (mode === 'ice') hudValue.textContent = `Ice ${(latestData.ice[idx] * 100).toFixed(0)}%`;
+                else hudValue.textContent = `Elev ${(latestData.z[idx] * 4.5).toFixed(2)} km`;
+
+                const u = latestData.u[idx];
+                const v = latestData.v[idx];
+                hudWind.textContent = `${(Math.sqrt(u * u + v * v) * 6.5).toFixed(1)} m/s`;
+            }
+        }
+
+        async function applyCanvasAction(gx, gy, forceSonde = false) {
+            if (forceSonde || interactionMode === 'probe') {
+                await fetchProbe(gx, gy);
+                return;
+            }
+
+            const now = performance.now();
+            if (now - lastBrushSentAt < 185) return; // Throttle brush requests to ~5/sec max
+            lastBrushSentAt = now;
+
+            const rawVal = parseInt(brushSelect.value, 10);
+            const btype = Math.abs(rawVal);
+            const sign = rawVal >= 0 ? 1 : -1;
+            const radius = parseInt(brushRadius.value, 10);
+            const strength = (parseInt(brushStrength.value, 10) / 10.0) * sign;
+
+            try {
+                await fetch(`/api/interact?x=${gx}&y=${gy}&btype=${btype}&radius=${radius}&val=${strength.toFixed(2)}`);
+                if (!simRunning) {
+                    await fetchSimulationState(0);
                 }
             } catch (e) {
-                console.error("Fetch error", e);
-                running = false;
-                updateStatus(false);
-                statusText.innerText = "Error (Disconnected)";
-                statusDot.style.backgroundColor = "var(--danger)";
+                console.error('Interact error:', e);
             }
         }
 
-        async function loop() {
-            if (!running) return;
-            await fetchState();
-            animationId = requestAnimationFrame(loop);
-        }
+        overlayCanvas.addEventListener('mousedown', (e) => {
+            const pt = getCanvasGridCoords(e.clientX, e.clientY);
+            if (e.shiftKey || e.button === 2) {
+                applyCanvasAction(pt.x, pt.y, true);
+                return;
+            }
+            isPainting = true;
+            applyCanvasAction(pt.x, pt.y, false);
+        });
 
-        // --- Interaction (Painting) ---
-        
-        let isDragging = false;
-        
-        async function applyBrush(e) {
-            const rect = canvas.getBoundingClientRect();
-            // Map the visual size (600) to the logical size (100)
-            const scaleX = canvas.width / rect.width;
-            const scaleY = canvas.height / rect.height;
-            
-            const x = Math.floor((e.clientX - rect.left) * scaleX);
-            const y = Math.floor((e.clientY - rect.top) * scaleY);
-            
-            const bval = parseInt(brushType.value);
-            const type = Math.abs(bval);
-            // Magnitude based on brush size and positive/negative type
-            const magnitude = (bval > 0 ? 1 : -1) * (parseInt(brushSize.value) * 0.2);
-            
-            await fetch(`/api/interact?x=${x}&y=${y}&btype=${type}&val=${magnitude}`);
-            if (!running) fetchState(); // immediate feedback
-        }
+        overlayCanvas.addEventListener('mousemove', (e) => {
+            const pt = getCanvasGridCoords(e.clientX, e.clientY);
+            updateHoverReadout(pt.x, pt.y);
+            if (isPainting && interactionMode === 'brush') {
+                applyCanvasAction(pt.x, pt.y, false);
+            }
+        });
 
-        canvas.addEventListener('mousedown', (e) => { isDragging = true; applyBrush(e); });
-        canvas.addEventListener('mousemove', (e) => { if(isDragging) applyBrush(e); });
-        window.addEventListener('mouseup', () => { isDragging = false; });
-        window.addEventListener('mouseleave', () => { isDragging = false; }); // catch drags outside
+        overlayCanvas.addEventListener('mouseleave', () => {
+            hoverPos = null;
+            isPainting = false;
+        });
 
-        // --- Event Listeners ---
-        
+        window.addEventListener('mouseup', () => { isPainting = false; });
+        overlayCanvas.addEventListener('contextmenu', (e) => e.preventDefault());
+
+        // Mobile Touch Support
+        overlayCanvas.addEventListener('touchstart', (e) => {
+            if (e.touches.length > 0) {
+                e.preventDefault();
+                const t = e.touches[0];
+                const pt = getCanvasGridCoords(t.clientX, t.clientY);
+                updateHoverReadout(pt.x, pt.y);
+                isPainting = true;
+                applyCanvasAction(pt.x, pt.y, false);
+            }
+        }, { passive: false });
+
+        overlayCanvas.addEventListener('touchmove', (e) => {
+            if (isPainting && e.touches.length > 0) {
+                e.preventDefault();
+                const t = e.touches[0];
+                const pt = getCanvasGridCoords(t.clientX, t.clientY);
+                updateHoverReadout(pt.x, pt.y);
+                applyCanvasAction(pt.x, pt.y, false);
+            }
+        }, { passive: false });
+
+        overlayCanvas.addEventListener('touchend', () => { isPainting = false; });
+
+        // --- UI Event Listeners ---
         startBtn.addEventListener('click', () => {
-            if (!running) { 
-                running = true; 
-                updateStatus(true);
-                loop(); 
+            if (!simRunning) {
+                setRunningState(true);
+                runLoop();
             }
         });
-        
-        stopBtn.addEventListener('click', () => {
-            running = false;
-            updateStatus(false);
-        });
+
+        pauseBtn.addEventListener('click', () => setRunningState(false));
 
         stepBtn.addEventListener('click', async () => {
-            await fetchState();
+            const steps = parseInt(substepsRange.value, 10) || 1;
+            await fetchSimulationState(steps);
+            await fetchProbe(probePos.x, probePos.y);
         });
-        
+
         resetBtn.addEventListener('click', async () => {
-            await fetch('/api/reset');
-            if (!running) fetchState();
+            await fetch(`/api/reset?preset=${currentPreset}`);
+            await fetchSimulationState(0);
+            await fetchProbe(probePos.x, probePos.y);
         });
-        
-        showWind.addEventListener('change', () => { if(!running) fetchState(); });
-        
-        // Initialize
-        viewMode.dispatchEvent(new Event('change'));
-        fetch('/api/reset').then(() => fetchState());
+
+        substepsRange.addEventListener('input', () => {
+            substepsVal.textContent = `${substepsRange.value} steps`;
+        });
+
+        // Preset buttons
+        document.querySelectorAll('.preset-card').forEach((btn) => {
+            btn.addEventListener('click', async () => {
+                document.querySelectorAll('.preset-card').forEach(b => b.classList.remove('active'));
+                btn.classList.add('active');
+                currentPreset = parseInt(btn.dataset.preset, 10);
+                await fetch(`/api/preset?id=${currentPreset}`);
+                await fetchSimulationState(0);
+                await fetchProbe(probePos.x, probePos.y);
+            });
+        });
+
+        layerSelect.addEventListener('change', () => {
+            updateLegendUI();
+            if (latestData) renderBaseLayer(latestData);
+        });
+
+        chkSmooth.addEventListener('change', () => {
+            if (latestData) renderBaseLayer(latestData);
+        });
+
+        modeBrushBtn.addEventListener('click', () => {
+            interactionMode = 'brush';
+            modeBrushBtn.classList.add('active');
+            modeProbeBtn.classList.remove('active');
+        });
+
+        modeProbeBtn.addEventListener('click', () => {
+            interactionMode = 'probe';
+            modeProbeBtn.classList.add('active');
+            modeBrushBtn.classList.remove('active');
+        });
+
+        brushRadius.addEventListener('input', () => {
+            brushRadiusVal.textContent = `${brushRadius.value} cells`;
+        });
+
+        brushStrength.addEventListener('input', () => {
+            brushStrengthVal.textContent = `${(parseInt(brushStrength.value, 10) / 10).toFixed(1)}x`;
+        });
+
+        // Planetary Parameter Sliders -> Fortran /api/params
+        let paramTimeout = null;
+        function syncPlanetaryParams() {
+            const solar = (parseInt(paramSolar.value, 10) / 100).toFixed(2);
+            const coriolis = (parseInt(paramCoriolis.value, 10) / 100).toFixed(2);
+            const co2 = (parseInt(paramCo2.value, 10) / 100).toFixed(2);
+            const diff = (parseInt(paramDiff.value, 10) / 100).toFixed(2);
+
+            paramSolarVal.textContent = `${solar}×`;
+            paramCoriolisVal.textContent = `${coriolis}×`;
+            paramCo2Val.textContent = `${co2}×`;
+            paramDiffVal.textContent = `${diff}×`;
+
+            clearTimeout(paramTimeout);
+            paramTimeout = setTimeout(async () => {
+                const res = await fetch(`/api/params?solar=${solar}&coriolis=${coriolis}&co2=${co2}&diffusion=${diff}`);
+                if (res.ok) {
+                    const meta = await res.json();
+                    updateTelemetryUI(meta);
+                }
+            }, 180);
+        }
+
+        [paramSolar, paramCoriolis, paramCo2, paramDiff].forEach(el => {
+            el.addEventListener('input', syncPlanetaryParams);
+        });
+
+        document.getElementById('refreshSondeBtn').addEventListener('click', () => {
+            fetchProbe(probePos.x, probePos.y);
+        });
+
+        // Export PNG & JSON
+        document.getElementById('exportPngBtn').addEventListener('click', () => {
+            const expCanvas = document.createElement('canvas');
+            expCanvas.width = 600;
+            expCanvas.height = 600;
+            const eCtx = expCanvas.getContext('2d');
+            eCtx.drawImage(baseCanvas, 0, 0, 600, 600);
+            eCtx.drawImage(overlayCanvas, 0, 0, 600, 600);
+            const link = document.createElement('a');
+            link.download = `fortran-nwp-tick-${latestData?.meta?.tick || 0}.png`;
+            link.href = expCanvas.toDataURL('image/png');
+            link.click();
+        });
+
+        document.getElementById('exportJsonBtn').addEventListener('click', () => {
+            if (!latestData) return;
+            const blob = new Blob([JSON.stringify({
+                exported_at: new Date().toISOString(),
+                engine: 'Fortran 2018 Planetary NWP',
+                telemetry: latestData.meta,
+                sonde: latestProbe
+            }, null, 2)], { type: 'application/json' });
+            const link = document.createElement('a');
+            link.download = `fortran-telemetry-tick-${latestData?.meta?.tick || 0}.json`;
+            link.href = URL.createObjectURL(blob);
+            link.click();
+        });
+
+        // Keyboard Shortcuts
+        window.addEventListener('keydown', (e) => {
+            if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') return;
+            if (e.code === 'Space') {
+                e.preventDefault();
+                if (simRunning) setRunningState(false);
+                else { setRunningState(true); runLoop(); }
+            } else if (e.key === 's' || e.key === 'S') {
+                if (!simRunning) stepBtn.click();
+            } else if (e.key === 'r' || e.key === 'R') {
+                resetBtn.click();
+            } else if (e.key >= '1' && e.key <= '8') {
+                const idx = parseInt(e.key, 10) - 1;
+                if (layerSelect.options[idx]) {
+                    layerSelect.selectedIndex = idx;
+                    layerSelect.dispatchEvent(new Event('change'));
+                }
+            }
+        });
+
+        // Mobile Tab Navigation
+        document.querySelectorAll('.mobile-tab-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                document.querySelectorAll('.mobile-tab-btn').forEach(b => b.classList.remove('active'));
+                btn.classList.add('active');
+                const targetId = btn.dataset.target;
+                ['leftPanel', 'centerStage', 'rightPanel'].forEach(id => {
+                    const el = document.getElementById(id);
+                    if (id === targetId) el.classList.add('mob-active');
+                    else el.classList.remove('mob-active');
+                });
+            });
+        });
+
+        // --- Initialize ---
+        updateLegendUI();
+        requestAnimationFrame(renderOverlayFrame);
+        fetchSimulationState(0).then(() => fetchProbe(50, 40));
+    })();
     </script>
 </body>
 </html>
