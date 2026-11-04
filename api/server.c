@@ -16,21 +16,23 @@
 
 #define NX 100
 #define NY 100
+#define NCELLS (NX * NY)
 #define DEFAULT_PORT 8080
 #define MAX_ACTIVE_CLIENTS 16
 #define THREAD_STACK_SIZE (512 * 1024)
 #define REQ_BUFFER_SIZE 4096
 
-extern void init_grid(double* h, double* u, double* v, double* t, double* q, double* z, int nx, int ny);
-extern void step_grid(const double* h, const double* u, const double* v,
-                      const double* t, const double* q, const double* z,
-                      double* h_nxt, double* u_nxt, double* v_nxt,
-                      double* t_nxt, double* q_nxt, int nx, int ny);
-extern void interact(double* h, double* u, double* v, double* t, double* q, double* z,
-                     int nx, int ny, int cx, int cy, int brush_type, double val);
-
-static double h[NX * NY], u[NX * NY], v[NX * NY], t_temp[NX * NY], q_moist[NX * NY], z_terr[NX * NY];
-static double h_nxt[NX * NY], u_nxt[NX * NY], v_nxt[NX * NY], t_nxt[NX * NY], q_nxt[NX * NY];
+/* Fortran 2008/2018 iso_c_binding entry points (src/sim.f90) */
+extern void sim_init_preset(int preset_id);
+extern void sim_step_n(int n_steps);
+extern void sim_interact_ext(int cx, int cy, int brush_type, int radius, double val);
+extern void sim_set_params(double solar, double coriolis, double co2, double diffusion);
+extern void sim_export_snapshot(
+    double *sh, double *su, double *sv, double *st, double *sq,
+    double *sz, double *srain, double *sice, double *saero, double *svort,
+    char *meta_json, int meta_cap, int *meta_len);
+extern void sim_telemetry_json(char *out_json, int max_len, int *actual_len);
+extern void sim_probe_json(int px, int py, char *out_json, int max_len, int *actual_len);
 
 static pthread_mutex_t grid_mutex = PTHREAD_MUTEX_INITIALIZER;
 static pthread_mutex_t client_count_mutex = PTHREAD_MUTEX_INITIALIZER;
@@ -67,11 +69,22 @@ static int append_fmt(char *buf, size_t cap, size_t *offset, const char *fmt, ..
     return 0;
 }
 
+static int append_grid_array(char *buf, size_t cap, size_t *off, const char *name, const double *arr) {
+    if (append_fmt(buf, cap, off, "\"%s\":[", name) < 0) return -1;
+    for (int i = 0; i < NCELLS; i++) {
+        if (append_fmt(buf, cap, off, "%.2f%s", SAFE(arr[i]), (i == NCELLS - 1) ? "" : ",") < 0) {
+            return -1;
+        }
+    }
+    if (append_fmt(buf, cap, off, "]") < 0) return -1;
+    return 0;
+}
+
 static void send_response(int client_fd, const char* status, const char* content_type, const char* body, size_t len) {
     char header[1024];
     int hlen = snprintf(header, sizeof(header),
         "HTTP/1.1 %s\r\n"
-        "Content-Type: %s\r\n"
+        "Content-Type: %s; charset=utf-8\r\n"
         "Content-Length: %zu\r\n"
         "Cache-Control: no-store, no-cache, must-revalidate\r\n"
         "X-Content-Type-Options: nosniff\r\n"
@@ -86,7 +99,6 @@ static void send_response(int client_fd, const char* status, const char* content
     }
 }
 
-/* Safely extract query parameter value from an isolated query string */
 static const char* find_query_param(const char* query, const char* key, size_t key_len) {
     if (!query || !*query) return NULL;
     const char *p = query;
@@ -125,7 +137,6 @@ static double parse_query_double(const char* query, const char* key, double defa
     return v;
 }
 
-/* Verify browser requests are not cross-site (Sec-Fetch-Site: cross-site blocked) */
 static int is_cross_site_request(const char *raw_headers) {
     const char *sec = strstr(raw_headers, "Sec-Fetch-Site:");
     if (!sec) sec = strstr(raw_headers, "sec-fetch-site:");
@@ -137,53 +148,83 @@ static int is_cross_site_request(const char *raw_headers) {
     return 0;
 }
 
-static int serialize_grid_json(
-    const double *sh, const double *su, const double *sv,
-    const double *st, const double *sq, const double *sz,
-    char **out_buf, size_t *out_len)
-{
-    size_t alloc_size = 1500000;
+static void send_full_state_response(int client_fd, int advance_steps) {
+    double *fields = malloc(sizeof(double) * NCELLS * 10);
+    char *meta_buf = malloc(16384);
+    if (!fields || !meta_buf) {
+        free(fields);
+        free(meta_buf);
+        const char *err = "{\"error\":\"memory\"}";
+        send_response(client_fd, "500 Internal Server Error", "application/json", err, strlen(err));
+        return;
+    }
+
+    double *sh    = fields + NCELLS * 0;
+    double *su    = fields + NCELLS * 1;
+    double *sv    = fields + NCELLS * 2;
+    double *st    = fields + NCELLS * 3;
+    double *sq    = fields + NCELLS * 4;
+    double *sz    = fields + NCELLS * 5;
+    double *srain = fields + NCELLS * 6;
+    double *sice  = fields + NCELLS * 7;
+    double *saero = fields + NCELLS * 8;
+    double *svort = fields + NCELLS * 9;
+    int meta_len = 0;
+
+    pthread_mutex_lock(&grid_mutex);
+    if (advance_steps > 0) {
+        sim_step_n(advance_steps);
+    }
+    sim_export_snapshot(sh, su, sv, st, sq, sz, srain, sice, saero, svort, meta_buf, 16384, &meta_len);
+    pthread_mutex_unlock(&grid_mutex);
+
+    size_t alloc_size = 2400000;
     char *json = malloc(alloc_size);
-    if (!json) return -1;
+    if (!json) {
+        free(fields);
+        free(meta_buf);
+        const char *err = "{\"error\":\"memory\"}";
+        send_response(client_fd, "500 Internal Server Error", "application/json", err, strlen(err));
+        return;
+    }
 
     size_t off = 0;
-    if (append_fmt(json, alloc_size, &off, "{\"nx\":%d,\"ny\":%d,\"h\":[", NX, NY) < 0) goto fail;
-    for (int i = 0; i < NX * NY; i++) {
-        if (append_fmt(json, alloc_size, &off, "%.2f%s", SAFE(sh[i]), (i == NX * NY - 1) ? "" : ",") < 0) goto fail;
-    }
-    if (append_fmt(json, alloc_size, &off, "],\"u\":[") < 0) goto fail;
-    for (int i = 0; i < NX * NY; i++) {
-        if (append_fmt(json, alloc_size, &off, "%.2f%s", SAFE(su[i]), (i == NX * NY - 1) ? "" : ",") < 0) goto fail;
-    }
-    if (append_fmt(json, alloc_size, &off, "],\"v\":[") < 0) goto fail;
-    for (int i = 0; i < NX * NY; i++) {
-        if (append_fmt(json, alloc_size, &off, "%.2f%s", SAFE(sv[i]), (i == NX * NY - 1) ? "" : ",") < 0) goto fail;
-    }
-    if (append_fmt(json, alloc_size, &off, "],\"t\":[") < 0) goto fail;
-    for (int i = 0; i < NX * NY; i++) {
-        if (append_fmt(json, alloc_size, &off, "%.2f%s", SAFE(st[i]), (i == NX * NY - 1) ? "" : ",") < 0) goto fail;
-    }
-    if (append_fmt(json, alloc_size, &off, "],\"q\":[") < 0) goto fail;
-    for (int i = 0; i < NX * NY; i++) {
-        if (append_fmt(json, alloc_size, &off, "%.2f%s", SAFE(sq[i]), (i == NX * NY - 1) ? "" : ",") < 0) goto fail;
-    }
-    if (append_fmt(json, alloc_size, &off, "],\"z\":[") < 0) goto fail;
-    for (int i = 0; i < NX * NY; i++) {
-        if (append_fmt(json, alloc_size, &off, "%.2f%s", SAFE(sz[i]), (i == NX * NY - 1) ? "" : ",") < 0) goto fail;
-    }
-    if (append_fmt(json, alloc_size, &off, "]}") < 0) goto fail;
+    int ok = 0;
+    if (append_fmt(json, alloc_size, &off, "{\"nx\":%d,\"ny\":%d,\"meta\":%s,", NX, NY, meta_buf) < 0) ok = -1;
+    if (ok == 0 && append_grid_array(json, alloc_size, &off, "h", sh) < 0) ok = -1;
+    if (ok == 0 && append_fmt(json, alloc_size, &off, ",") < 0) ok = -1;
+    if (ok == 0 && append_grid_array(json, alloc_size, &off, "u", su) < 0) ok = -1;
+    if (ok == 0 && append_fmt(json, alloc_size, &off, ",") < 0) ok = -1;
+    if (ok == 0 && append_grid_array(json, alloc_size, &off, "v", sv) < 0) ok = -1;
+    if (ok == 0 && append_fmt(json, alloc_size, &off, ",") < 0) ok = -1;
+    if (ok == 0 && append_grid_array(json, alloc_size, &off, "t", st) < 0) ok = -1;
+    if (ok == 0 && append_fmt(json, alloc_size, &off, ",") < 0) ok = -1;
+    if (ok == 0 && append_grid_array(json, alloc_size, &off, "q", sq) < 0) ok = -1;
+    if (ok == 0 && append_fmt(json, alloc_size, &off, ",") < 0) ok = -1;
+    if (ok == 0 && append_grid_array(json, alloc_size, &off, "z", sz) < 0) ok = -1;
+    if (ok == 0 && append_fmt(json, alloc_size, &off, ",") < 0) ok = -1;
+    if (ok == 0 && append_grid_array(json, alloc_size, &off, "rain", srain) < 0) ok = -1;
+    if (ok == 0 && append_fmt(json, alloc_size, &off, ",") < 0) ok = -1;
+    if (ok == 0 && append_grid_array(json, alloc_size, &off, "ice", sice) < 0) ok = -1;
+    if (ok == 0 && append_fmt(json, alloc_size, &off, ",") < 0) ok = -1;
+    if (ok == 0 && append_grid_array(json, alloc_size, &off, "aero", saero) < 0) ok = -1;
+    if (ok == 0 && append_fmt(json, alloc_size, &off, ",") < 0) ok = -1;
+    if (ok == 0 && append_grid_array(json, alloc_size, &off, "vort", svort) < 0) ok = -1;
+    if (ok == 0 && append_fmt(json, alloc_size, &off, "}") < 0) ok = -1;
 
-    *out_buf = json;
-    *out_len = off;
-    return 0;
+    if (ok == 0) {
+        send_response(client_fd, "200 OK", "application/json", json, off);
+    } else {
+        const char *err = "{\"error\":\"serialization\"}";
+        send_response(client_fd, "500 Internal Server Error", "application/json", err, strlen(err));
+    }
 
-fail:
     free(json);
-    return -1;
+    free(meta_buf);
+    free(fields);
 }
 
 static void handle_request(int client_fd, char* request) {
-    /* Extract first line (request line) */
     char *line_end = strstr(request, "\r\n");
     if (!line_end) line_end = strchr(request, '\n');
     const char *headers_start = line_end ? (line_end + 1) : "";
@@ -210,7 +251,6 @@ static void handle_request(int client_fd, char* request) {
         return;
     }
 
-    /* Split path and query string cleanly */
     char *query = strchr(target, '?');
     if (query) {
         *query = '\0';
@@ -220,67 +260,77 @@ static void handle_request(int client_fd, char* request) {
     }
 
     if (strcmp(target, "/api/status") == 0) {
-        const char* msg = "{\"status\":\"ok\"}";
-        send_response(client_fd, "200 OK", "application/json", msg, strlen(msg));
+        char meta[8192];
+        int meta_len = 0;
+        pthread_mutex_lock(&grid_mutex);
+        sim_telemetry_json(meta, (int)sizeof(meta), &meta_len);
+        pthread_mutex_unlock(&grid_mutex);
+
+        char resp[9000];
+        int rlen = snprintf(resp, sizeof(resp), "{\"status\":\"ok\",\"engine\":\"Fortran 2018 Multi-Physics NWP\",\"telemetry\":%s}", meta);
+        if (rlen > 0 && (size_t)rlen < sizeof(resp)) {
+            send_response(client_fd, "200 OK", "application/json", resp, (size_t)rlen);
+        }
+    } else if (strcmp(target, "/api/state") == 0) {
+        send_full_state_response(client_fd, 0);
     } else if (strcmp(target, "/api/simulate") == 0) {
-        int steps = parse_query_int(query, "steps", 1, 1, 10);
-        double *sh = malloc(sizeof(double) * NX * NY * 6);
-        if (!sh) {
-            const char* err = "{\"error\":\"memory\"}";
-            send_response(client_fd, "500 Internal Server Error", "application/json", err, strlen(err));
-            return;
-        }
-        double *su = sh + (NX * NY);
-        double *sv = su + (NX * NY);
-        double *st = sv + (NX * NY);
-        double *sq = st + (NX * NY);
-        double *sz = sq + (NX * NY);
-
+        int steps = parse_query_int(query, "steps", 1, 1, 20);
+        send_full_state_response(client_fd, steps);
+    } else if (strcmp(target, "/api/reset") == 0 || strcmp(target, "/api/preset") == 0) {
+        int preset_id = parse_query_int(query, "id", 0, 0, 6);
+        if (preset_id == 0) preset_id = parse_query_int(query, "preset", 1, 1, 6);
         pthread_mutex_lock(&grid_mutex);
-        for (int s = 0; s < steps; s++) {
-            step_grid(h, u, v, t_temp, q_moist, z_terr, h_nxt, u_nxt, v_nxt, t_nxt, q_nxt, NX, NY);
-            memcpy(h, h_nxt, sizeof(h));
-            memcpy(u, u_nxt, sizeof(u));
-            memcpy(v, v_nxt, sizeof(v));
-            memcpy(t_temp, t_nxt, sizeof(t_temp));
-            memcpy(q_moist, q_nxt, sizeof(q_moist));
-        }
-        memcpy(sh, h, sizeof(h));
-        memcpy(su, u, sizeof(u));
-        memcpy(sv, v, sizeof(v));
-        memcpy(st, t_temp, sizeof(t_temp));
-        memcpy(sq, q_moist, sizeof(q_moist));
-        memcpy(sz, z_terr, sizeof(z_terr));
+        sim_init_preset(preset_id);
         pthread_mutex_unlock(&grid_mutex);
 
-        char *json = NULL;
-        size_t json_len = 0;
-        if (serialize_grid_json(sh, su, sv, st, sq, sz, &json, &json_len) == 0) {
-            send_response(client_fd, "200 OK", "application/json", json, json_len);
-            free(json);
-        } else {
-            const char* err = "{\"error\":\"serialization\"}";
-            send_response(client_fd, "500 Internal Server Error", "application/json", err, strlen(err));
-        }
-        free(sh);
-    } else if (strcmp(target, "/api/reset") == 0) {
-        pthread_mutex_lock(&grid_mutex);
-        init_grid(h, u, v, t_temp, q_moist, z_terr, NX, NY);
-        pthread_mutex_unlock(&grid_mutex);
-        const char* msg = "{\"status\":\"reset\"}";
-        send_response(client_fd, "200 OK", "application/json", msg, strlen(msg));
+        char resp[128];
+        int rlen = snprintf(resp, sizeof(resp), "{\"status\":\"reset\",\"preset\":%d}", preset_id);
+        send_response(client_fd, "200 OK", "application/json", resp, (size_t)rlen);
     } else if (strcmp(target, "/api/interact") == 0) {
-        /* Note: Fortran uses 1-based indexing (1..NX, 1..NY) */
         int cx = parse_query_int(query, "x", NX / 2, 0, NX - 1) + 1;
         int cy = parse_query_int(query, "y", NY / 2, 0, NY - 1) + 1;
-        int btype = parse_query_int(query, "btype", 1, 1, 10);
-        double val = parse_query_double(query, "val", 1.0, -50.0, 50.0);
+        int btype = parse_query_int(query, "btype", 1, 1, 7);
+        int radius = parse_query_int(query, "radius", 8, 2, 30);
+        double val = parse_query_double(query, "val", 1.0, -25.0, 25.0);
 
         pthread_mutex_lock(&grid_mutex);
-        interact(h, u, v, t_temp, q_moist, z_terr, NX, NY, cx, cy, btype, val);
+        sim_interact_ext(cx, cy, btype, radius, val);
         pthread_mutex_unlock(&grid_mutex);
         const char* msg = "{\"status\":\"interacted\"}";
         send_response(client_fd, "200 OK", "application/json", msg, strlen(msg));
+    } else if (strcmp(target, "/api/params") == 0) {
+        double solar = parse_query_double(query, "solar", 1.0, 0.5, 1.6);
+        double coriolis = parse_query_double(query, "coriolis", 1.0, 0.0, 2.5);
+        double co2 = parse_query_double(query, "co2", 1.0, 0.5, 2.5);
+        double diffusion = parse_query_double(query, "diffusion", 1.0, 0.2, 2.0);
+
+        char meta[8192];
+        int meta_len = 0;
+        pthread_mutex_lock(&grid_mutex);
+        sim_set_params(solar, coriolis, co2, diffusion);
+        sim_telemetry_json(meta, (int)sizeof(meta), &meta_len);
+        pthread_mutex_unlock(&grid_mutex);
+
+        send_response(client_fd, "200 OK", "application/json", meta, (size_t)meta_len);
+    } else if (strcmp(target, "/api/probe") == 0) {
+        int px = parse_query_int(query, "x", NX / 2, 0, NX - 1);
+        int py = parse_query_int(query, "y", NY / 2, 0, NY - 1);
+
+        char probe_json[4096];
+        int probe_len = 0;
+        pthread_mutex_lock(&grid_mutex);
+        sim_probe_json(px, py, probe_json, (int)sizeof(probe_json), &probe_len);
+        pthread_mutex_unlock(&grid_mutex);
+
+        send_response(client_fd, "200 OK", "application/json", probe_json, (size_t)probe_len);
+    } else if (strcmp(target, "/api/telemetry") == 0) {
+        char meta[8192];
+        int meta_len = 0;
+        pthread_mutex_lock(&grid_mutex);
+        sim_telemetry_json(meta, (int)sizeof(meta), &meta_len);
+        pthread_mutex_unlock(&grid_mutex);
+
+        send_response(client_fd, "200 OK", "application/json", meta, (size_t)meta_len);
     } else {
         const char* msg = "{\"error\":\"not_found\"}";
         send_response(client_fd, "404 Not Found", "application/json", msg, strlen(msg));
@@ -313,7 +363,7 @@ static void* handle_connection(void *arg) {
 
 int main(void) {
     signal(SIGPIPE, SIG_IGN);
-    init_grid(h, u, v, t_temp, q_moist, z_terr, NX, NY);
+    sim_init_preset(1);
 
     int server_fd;
     struct sockaddr_in address;
