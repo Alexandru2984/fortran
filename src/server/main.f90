@@ -17,9 +17,10 @@ program server
   use static
   implicit none
 
-  integer, parameter :: MAX_CONN = 256, JOBS_PER_CLIENT = 4
-  integer, parameter :: IDLE = 0, READING = 1, WORKING = 2, WRITING = 3
-  real(dp), parameter :: READ_LIMIT = 10.0_dp, KEEP_LIMIT = 60.0_dp, WRITE_LIMIT = 60.0_dp
+  integer, parameter :: MAX_CONN = 256, JOBS_PER_CLIENT = 3, QUEUE_PER_CLIENT = 24
+  integer, parameter :: IDLE = 0, READING = 1, WORKING = 2, WRITING = 3, WAITING = 4
+  real(dp), parameter :: READ_LIMIT = 10.0_dp, KEEP_LIMIT = 60.0_dp, WRITE_LIMIT = 60.0_dp, &
+                         WAIT_LIMIT = 30.0_dp
   real(dp), parameter :: LIVE_PERIOD = 2.0_dp          !< seconds per model hour of the public planet
 
   type :: connection
@@ -79,6 +80,11 @@ contains
     if (v /= '') then
       read (v, *, iostat=ios) workers
       if (ios /= 0 .or. workers < 1 .or. workers > 64) call die('FORTRAN_WORKERS must be 1 to 64')
+    end if
+    call get_environment_variable('FORTRAN_BUDGET', v)
+    if (v /= '') then
+      read (v, *, iostat=ios) budget_max
+      if (ios /= 0 .or. .not. (budget_max > 0.0_dp .and. budget_max < 1.0e6_dp)) call die('FORTRAN_BUDGET is in seconds')
     end if
     call get_environment_variable('FORTRAN_STATIC', static_dir)
     call get_environment_variable('FORTRAN_STATE', dir)
@@ -202,13 +208,17 @@ contains
         do while (c_read(done(1), c_loc(job), 4_c_size_t) == 4)
           call respond(int(job), now)
         end do
+        call dispatch()
       end if
       do k = 1, MAX_CONN
-        if (conn(k)%state /= READING .and. conn(k)%state /= WRITING) cycle
+        if (conn(k)%state == IDLE .or. conn(k)%state == WORKING) cycle
         if (now > conn(k)%deadline) then
           if (conn(k)%state == READING .and. conn(k)%n > 0) then
             call fail(conn(k)%rsp, 408, 'timeout', 'The request took too long to arrive.')
             conn(k)%req = request(); conn(k)%close_after = .true.; conn(k)%n = 0
+            call respond(k, now)
+          else if (conn(k)%state == WAITING) then
+            call fail(conn(k)%rsp, 503, 'queue', 'The server is busy. Try again in a few seconds.')
             call respond(k, now)
           else
             call drop(k)
@@ -291,8 +301,7 @@ contains
   subroutine try_parse(k, now)
     integer, intent(in) :: k
     real(dp), intent(in) :: now
-    integer :: status, m, active
-    integer(c_int), target :: job
+    integer :: status, queued
     associate (c => conn(k))
       call parse_request(c%in, c%n, c%req, status)
       if (status == PARSE_MORE) return
@@ -307,20 +316,39 @@ contains
       if (c%n > 0) c%in(1:c%n) = c%in(c%req%total + 1:c%req%total + c%n)
       c%close_after = .not. c%req%keep_alive .or. stopping /= 0
       c%client = client_key(c%req%client)
-      active = 0
-      do m = 1, MAX_CONN
-        if (conn(m)%state == WORKING .and. conn(m)%client == c%client) active = active + 1
-      end do
-      if (active >= JOBS_PER_CLIENT) then
+      queued = count(conn%state == WAITING .and. conn%client == c%client)
+      if (queued >= QUEUE_PER_CLIENT) then
         call fail(c%rsp, 429, 'concurrency', 'Too many requests at the same time.')
         call respond(k, now)
         return
       end if
-      c%state = WORKING
-      job = k
-      if (c_write(jobs(2), c_loc(job), 4_c_size_t) /= 4) call drop(k)
+      c%state = WAITING; c%deadline = now + WAIT_LIMIT
+      call dispatch()
     end associate
   end subroutine try_parse
+
+  !> Hand waiting requests to the workers, oldest first, a few at a time per visitor, so
+  !> that one busy visitor cannot take all the workers.
+  subroutine dispatch()
+    logical :: skip(MAX_CONN)
+    integer(c_int), target :: job
+    integer :: k
+    skip = .false.
+    do
+      k = 0
+      do job = 1, MAX_CONN
+        if (conn(job)%state /= WAITING .or. skip(job)) cycle
+        if (k == 0) k = job
+        if (conn(job)%deadline < conn(k)%deadline) k = job
+      end do
+      if (k == 0) return
+      skip(k) = .true.
+      if (count(conn%state == WORKING .and. conn%client == conn(k)%client) >= JOBS_PER_CLIENT) cycle
+      conn(k)%state = WORKING
+      job = k
+      if (c_write(jobs(2), c_loc(job), 4_c_size_t) /= 4) call drop(k)
+    end do
+  end subroutine dispatch
 
   !> Build the response head and start sending.
   subroutine respond(k, now)

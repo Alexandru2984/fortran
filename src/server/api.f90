@@ -470,6 +470,7 @@ contains
       type(world), allocatable :: w
       type(forecast_set), allocatable :: f
       real(sp), allocatable :: zs(:, :, :, :)
+      real(dp), allocatable :: plume(:, :, :)
       real(dp) :: la, lo, t1, level, zm(NLAT), g, best
       integer :: days, members, k, j
       logical :: ok
@@ -484,7 +485,7 @@ contains
       if (.not. borrowed(w)) return
       if (.not. heavy_begin()) return
       call planet_set_pin(w, la, lo)
-      allocate (zs(NLON, NLAT, PLUME_LEN, members))
+      allocate (zs(NLON, NLAT, PLUME_LEN, members), plume(4, PLUME_LEN, members))
       ! The contour that follows the middle-latitude jet makes the most telling spaghetti.
       zm = sum(w%z, 1) / NLON; best = 0.0_dp; level = w%b%depth
       do j = 2, NLAT - 1
@@ -495,11 +496,14 @@ contains
         end if
       end do
       t1 = monotonic()
+      ! The members write to plain arrays: gfortran 15 loses updates to a component of an
+      ! allocatable object inside a parallel region.
       !$omp parallel do schedule(dynamic, 1) num_threads(ENSEMBLE_THREADS)
       do k = 1, members
-        call ensemble_member(w, k, days, f%plume(:, :, k), zs(:, :, :, k))
+        call ensemble_member(w, k, days, plume(:, :, k), zs(:, :, :, k))
       end do
       !$omp end parallel do
+      f%plume(:, :, :members) = plume
       call ensemble_finish(w, zs, members, days, level, f)
       call heavy_end((ENSEMBLE_THREADS - 1) * (monotonic() - t1))
       call build_forecast(w, f, p%body)

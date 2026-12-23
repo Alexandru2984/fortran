@@ -57,8 +57,8 @@ def start(state, port=PORT, **extra):
     raise SystemExit("server did not start: " + (p.stdout.read() if p.poll() is not None else "timeout"))
 
 
-def connect(timeout=30):
-    s = socket.create_connection(("127.0.0.1", PORT), timeout)
+def connect(timeout=30, port=None):
+    s = socket.create_connection(("127.0.0.1", port or PORT), timeout)
     s.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
     return s
 
@@ -86,15 +86,15 @@ def read_response(s, head_only=False):
     return int(lines[0].split()[1]), headers, body[:n], body[n:]
 
 
-def raw(data, **kw):
-    with connect() as s:
+def raw(data, port=None, **kw):
+    with connect(port=port) as s:
         s.sendall(data)
         return read_response(s, **kw)
 
 
 class Visitor:
-    def __init__(self, ip):
-        self.ip, self.world = ip, None
+    def __init__(self, ip, port=None):
+        self.ip, self.port, self.world = ip, port, None
 
     def ask(self, method, path, world=True, **params):
         q = "&".join(f"{k}={v}" for k, v in params.items())
@@ -107,7 +107,8 @@ class Visitor:
         body = q if method == "POST" else ""
         if method == "POST":
             head.append(f"Content-Length: {len(body)}")
-        status, headers, data, _ = raw(("\r\n".join(head) + "\r\n\r\n" + body).encode(), head_only=method == "HEAD")
+        status, headers, data, _ = raw(("\r\n".join(head) + "\r\n\r\n" + body).encode(), port=self.port,
+                                       head_only=method == "HEAD")
         return status, headers, data
 
     def get(self, path, **params):
@@ -307,6 +308,8 @@ def forecast():
     n = struct.unpack("<i", d[4:8])[0]
     m = json.loads(d[8:8 + n])
     check(s == 200 and m["members"] == 4 and len(m["plume"]["air"]) == 4 and len(m["plume"]["air"][0]) == 9, "ensemble")
+    check(all(-60 < v < 45 for p in m["plume"]["air"] for v in p) and any(m["plume"]["air"][0])
+          and m["plume"]["air"][0] != m["plume"]["air"][1], "plumes hold real and different values")
     check(m["growth"][0] == 0 and m["growth"][-1] > m["growth"][1] > 0, "ensemble spread grows")
     check(v.post("/api/forecast", lat=44, lon=26, days=99)[0] == 400, "forecast validation")
     check(frame(v.get("/api/frame")[2])[0]["tick"] == 0, "a forecast does not move the planet")
@@ -370,35 +373,43 @@ def protocol():
 
 
 def exhaustion():
-    """300 idle connections, then slow ones; everybody else must still be served."""
-    idle = []
-    try:
-        for _ in range(300):
-            idle.append(connect())
-        for s in idle[250:]:
-            s.sendall(b"GET /api/health HTTP/1.1\r\nHost: t\r\nX-Slow: ")
-        t = time.time()
-        ok = all(Visitor("198.51.100.10").get("/api/health")[0] == 200 for _ in range(20))
-        check(ok and time.time() - t < 5, f"idle connections do not lock others out ({time.time() - t:.1f} s)")
-    finally:
-        for s in idle:
-            s.close()
-    # One greedy visitor runs out of budget; another one is not affected.
-    g = Visitor("198.51.100.11")
-    g.new()
-    seen = set()
-    end = time.time() + 40
-    while time.time() < end and 429 not in seen:
-        with cf.ThreadPoolExecutor(6) as pool:
-            jobs = [pool.submit(g.post, "/api/world/step", n=24) for _ in range(3)]
-            jobs += [pool.submit(g.post, "/api/forecast", lat=1, lon=1, days=7, members=8) for _ in range(3)]
-            seen |= {j.result()[0] for j in jobs}
-    check(429 in seen and seen <= {200, 409, 429, 503}, f"compute budget runs out politely: {seen}")
-    check(Visitor("198.51.100.12").get("/api/health")[0] == 200, "others keep working")
-    # Three planets per visitor; the oldest one goes.
-    v = Visitor("198.51.100.13")
-    tokens = [v.new() for _ in range(4)]
-    check([v.ask("GET", "/api/frame", world=t)[0] for t in tokens] == [410, 200, 200, 200], "planets per visitor")
+    """A second server with a tiny budget: idle connections, slow ones and a greedy visitor."""
+    port = free_port()
+    with tempfile.TemporaryDirectory() as state:
+        p = start(state, port, FORTRAN_BUDGET="1.5")
+        idle = []
+        try:
+            for _ in range(300):
+                idle.append(connect(port=port))
+            for s in idle[250:]:
+                s.sendall(b"GET /api/health HTTP/1.1\r\nHost: t\r\nX-Slow: ")
+            t = time.time()
+            ok = all(Visitor(f"198.51.102.{k}", port).get("/api/health")[0] == 200 for k in range(20))
+            check(ok and time.time() - t < 5, f"idle connections do not lock others out ({time.time() - t:.1f} s)")
+            for s in idle:
+                s.close()
+            g = Visitor("198.51.100.11", port)
+            g.new()
+            seen, codes = set(), set()
+            for _ in range(12):
+                with cf.ThreadPoolExecutor(8) as pool:
+                    answers = [j.result() for j in [pool.submit(g.post, "/api/world/step", n=24) for _ in range(8)]]
+                seen |= {a[0] for a in answers}
+                codes |= {json.loads(a[2])["error"] for a in answers if a[0] == 429}
+                if "budget" in codes:
+                    break
+            check("budget" in codes and seen <= {200, 409, 429}, f"compute budget runs out politely: {seen} {codes}")
+            v = Visitor("198.51.100.12", port)
+            check(v.get("/api/health")[0] == 200, "others keep working")
+            with cf.ThreadPoolExecutor(12) as pool:
+                got = [j.result()[0] for j in [pool.submit(v.get, "/api/frame", field="temp") for _ in range(12)]]
+            check(got == [200] * 12, f"a burst from one page is queued, not refused: {got}")
+            v = Visitor("198.51.100.13", port)
+            tokens = [v.new() for _ in range(4)]
+            check([v.ask("GET", "/api/frame", world=x)[0] for x in tokens] == [410, 200, 200, 200], "planets per visitor")
+        finally:
+            p.kill()
+            p.communicate()
 
 
 def restart(p, state):
@@ -425,14 +436,13 @@ def main():
     with tempfile.TemporaryDirectory() as state:
         p = start(state)
         try:
-            groups = (reads, images, planets, scenarios, forecast, daily, protocol)
+            groups = (exhaustion, reads, images, planets, scenarios, forecast, daily, protocol)
             with cf.ThreadPoolExecutor(4) as pool:
                 for g, job in [(g, pool.submit(g)) for g in groups]:
                     try:
                         job.result()
                     except Exception:
                         check(False, g.__name__ + "\n" + traceback.format_exc())
-            exhaustion()
             restart(p, state)
         finally:
             if p.poll() is None:

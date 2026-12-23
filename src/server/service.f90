@@ -24,7 +24,8 @@ module service
   integer, parameter, public :: MAX_WORLDS = 48, WORLDS_PER_CLIENT = 3
   integer, parameter :: MAX_CLIENTS = 512
   real(dp), parameter :: IDLE_LIMIT = 2400.0_dp        !< seconds before a private planet is dropped
-  real(dp), parameter :: BUDGET_MAX = 12.0_dp, BUDGET_RATE = 0.6_dp   !< compute seconds, per second
+  real(dp), parameter :: BUDGET_RATE = 0.6_dp          !< compute seconds given back per second
+  real(dp), public :: budget_max = 12.0_dp             !< compute seconds a visitor can save up
 
   type :: slot
     character(32) :: token = ''
@@ -37,7 +38,7 @@ module service
 
   type :: account
     character(64) :: client = ''
-    real(dp) :: left = BUDGET_MAX, seen = -1.0e9_dp
+    real(dp) :: left = 0.0_dp, seen = -1.0e9_dp
   end type account
   type(account) :: accounts(MAX_CLIENTS)
 
@@ -145,13 +146,13 @@ contains
     now = monotonic()
     do k = 1, MAX_CLIENTS
       if (accounts(k)%client == client .and. accounts(k)%seen > 0.0_dp) then
-        accounts(k)%left = min(BUDGET_MAX, accounts(k)%left + BUDGET_RATE * (now - accounts(k)%seen))
+        accounts(k)%left = min(budget_max, accounts(k)%left + BUDGET_RATE * (now - accounts(k)%seen))
         accounts(k)%seen = now
         return
       end if
     end do
     k = minloc(accounts%seen, 1)
-    accounts(k) = account(client=client, left=BUDGET_MAX, seen=now)
+    accounts(k) = account(client=client, left=budget_max, seen=now)
   end function find_account
 
   ! ---------------------------------------------------------------- private planets

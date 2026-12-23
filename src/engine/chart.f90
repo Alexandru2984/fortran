@@ -28,7 +28,7 @@ module chart
   real(sp), parameter :: SEA(3) = [215, 230, 234], SOIL(3) = [235, 221, 180], LINE(3) = [52, 84, 104]
   real(sp), parameter :: COLD(3) = [31, 79, 163], WARM(3) = [194, 49, 43]
 
-  public :: draw_chart, field_values, field_index, day_label
+  public :: draw_chart, field_values, field_index, field_range, day_label
 
 contains
 
@@ -58,6 +58,32 @@ contains
     case default;    g = w%rain
     end select
   end subroutine field_values
+
+  !> Range of the colour scale. Earth-like planets keep fixed scales so that charts can be
+  !> compared; Mars and Jupiter get one that fits, rounded so that it rarely changes.
+  pure subroutine field_range(w, k, g, lo, hi)
+    type(world), intent(in) :: w
+    integer, intent(in) :: k
+    real(dp), intent(in) :: g(NLON, NLAT)
+    real(sp), intent(out) :: lo, hi
+    real(sp) :: a, b, s
+    call legend_range(k, lo, hi)
+    if (w%b%surface == SURF_EARTH .or. w%b%surface == SURF_WATER) return
+    a = real(minval(g), sp); b = real(maxval(g), sp)
+    select case (FIELDS(k)%key)
+    case ('temp', 'height', 'wind', 'vort')
+      if (lo < 0.0_sp .and. abs(lo + hi) < 1.0_sp) then           ! symmetric scale
+        b = 0.8_sp * max(abs(a), abs(b)); a = -b
+      end if
+      if (lo >= 0.0_sp .and. FIELDS(k)%key == 'wind') a = 0.0_sp
+      s = max(1.0e-3_sp, (b - a) / 4.0_sp)
+      s = s / 10.0_sp**floor(log10(s))
+      s = merge(1.0_sp, merge(2.0_sp, merge(5.0_sp, 10.0_sp, s <= 5.0_sp), s <= 2.0_sp), s <= 1.0_sp) &
+          * 10.0_sp**floor(log10(max(1.0e-3_sp, (b - a) / 4.0_sp)))
+      lo = s * floor(a / s); hi = s * ceiling(b / s)
+      if (hi - lo < s) hi = lo + s
+    end select
+  end subroutine field_range
 
   !> Colour and opacity of a value; the browser uses the same stops.
   pure subroutine shade(k, x, rgb, a)
@@ -126,7 +152,7 @@ contains
     type(line_set), allocatable :: l
     type(centre) :: ctr(MAX_CENTRES)
     real(dp) :: g(NLON, NLAT), level, step, speed(MAX_LINES), la, lo
-    real(sp) :: rgb(3), a, x, y, s, base(3), v, xlab(200), ylab(200)
+    real(sp) :: rgb(3), a, x, y, s, base(3), v, xlab(200), ylab(200), lo_v, hi_v, lo0, hi0
     integer :: nlab, height, strip, px, py, k, p, n, f
     real(dp), parameter :: TOP = 82.0_dp
 
@@ -136,6 +162,7 @@ contains
     call c%create(width, height, PAPER)
     f = max(1, field); nlab = 0
     call field_values(w, f, g)
+    call field_range(w, f, g, lo_v, hi_v); call legend_range(f, lo0, hi0)
     allocate (l)
 
     do py = 1, height - strip
@@ -152,7 +179,7 @@ contains
           base = SOIL
         end if
         if (f /= 8) base = base + ([250., 251., 252.] - base) * 0.75 * real(sample(w%ice, la * DEG, lo * DEG), sp)
-        call shade(f, real(sample(g, la * DEG, lo * DEG), sp), rgb, a)
+        call shade(f, on_scale(real(sample(g, la * DEG, lo * DEG), sp)), rgb, a)
         c%px(:, px, py) = base + (rgb - base) * a
       end do
     end do
@@ -226,6 +253,12 @@ contains
     call title_block()
 
   contains
+
+    !> Position of a value on the default scale, for planets with a scale of their own.
+    pure real(sp) function on_scale(v)
+      real(sp), intent(in) :: v
+      on_scale = lo0 + (v - lo_v) * (hi0 - lo0) / (hi_v - lo_v)
+    end function on_scale
 
     pure real(dp) function yla(y)
       real(sp), intent(in) :: y
@@ -326,7 +359,7 @@ contains
 
     subroutine title_block()
       integer :: y0, k
-      real(sp) :: x, u, rgb(3), a, lo_v, hi_v
+      real(sp) :: x, u, rgb(3), a
       character(40) :: t
       y0 = height - strip
       call c%rect(1, y0 + 1, width, height, PAPER, 1.0_sp)
@@ -344,10 +377,9 @@ contains
       call c%label(350 * s, y0 + 60 * s, trim(day_label(w)), 14.0_sp * s, 2.0_sp * s, MAGENTA)
       call c%segment(750 * s, y0 + 1.0_sp, 750 * s, real(height, sp), 1.0_sp * s, INK, 1.0_sp)
       call c%label(770 * s, y0 + 26 * s, trim(FIELDS(f)%title) // '  ' // trim(FIELDS(f)%unit), 10.0_sp * s, 1.4_sp * s, INK)
-      call legend_range(f, lo_v, hi_v)
       do k = 0, nint(400 * s)
         x = 770 * s + k; u = lo_v + (hi_v - lo_v) * k / (400 * s)
-        call shade(f, u, rgb, a)
+        call shade(f, on_scale(u), rgb, a)
         rgb = SEA + (rgb - SEA) * a
         call c%rect(nint(x), nint(y0 + 34 * s), nint(x), nint(y0 + 48 * s), rgb, 1.0_sp)
       end do

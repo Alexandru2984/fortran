@@ -127,7 +127,8 @@ contains
     call m%key('fronts'); call m%put('[')
     do k = 1, min(24, l%nlines)
       if (k > 1) call m%put(',')
-      call m%put('{'); call m%kv_int('cold', merge(1, 0, speed(k) > 0)); call m%key('pts'); call m%put('[')
+      call m%put('{'); call m%kv_int('cold', merge(1, 0, speed(k) > 0)); call m%kv_int('side', heading(k))
+      call m%key('pts'); call m%put('[')
       do p = l%first(k), l%first(k + 1) - 1
         if (p > l%first(k)) call m%put(',')
         call m%num(real(l%la(p), dp), 1); call m%put(','); call m%num(real(l%lo(p), dp), 1)
@@ -149,6 +150,25 @@ contains
     end do
     call m%put(']')
     call m%key('pin'); call m%put('{'); call m%kv_num('lat', w%pin_lat, 2); call m%kv_num('lon', w%pin_lon, 2); call m%put('}')
+
+  contains
+
+    !> The side a front moves to, seen along its points: 1 left, -1 right. Cold fronts
+    !> move towards the warm air, warm fronts towards the cold air.
+    integer function heading(k) result(s)
+      integer, intent(in) :: k
+      integer :: i
+      real(dp) :: dx, dy, d, warm, c
+      warm = 0.0_dp
+      do i = l%first(k), l%first(k + 1) - 2
+        c = cos(l%la(i) * DEG)
+        dx = (l%lo(i + 1) - l%lo(i)) * c; dy = l%la(i + 1) - l%la(i)
+        d = max(1.0e-3_dp, hypot(dx, dy)) / 3.0_dp
+        warm = warm + sample(w%ta, (l%la(i) + dx / d) * DEG, (l%lo(i) - dy / d / max(0.1_dp, c)) * DEG) &
+               - sample(w%ta, (l%la(i) - dx / d) * DEG, (l%lo(i) + dy / d / max(0.1_dp, c)) * DEG)
+      end do
+      s = merge(1, -1, (warm > 0.0_dp) .eqv. (speed(k) > 0.0_dp))
+    end function heading
   end subroutine put_state
 
   subroutine put_track(m, la, lo, n)
@@ -173,6 +193,7 @@ contains
     type(text) :: m
     real(dp), allocatable :: g(:, :, :)
     real(dp) :: a(5), b(5)
+    real(sp) :: lo, hi
     integer :: k, n
     logical, parameter :: WIDE(5) = [.true., .false., .false., .true., .true.]
     character(4), parameter :: IDS(5) = [character(4) :: 'z', 'u', 'v', 'f', 'd']
@@ -189,6 +210,8 @@ contains
       call m%kv_num('twin_rms', sqrt(area_mean(g(:, :, 5)**2)), 2)
     end if
     call m%kv_str('field', FIELDS(field)%key)
+    call field_range(w, field, g(:, :, 4), lo, hi)
+    call m%key('range'); call m%nums(real([lo, hi], dp), 3)
     call m%key('layers'); call m%put('[')
     do k = 1, n
       call describe(m, trim(IDS(k)), WIDE(k), g(:, :, k), a(k), b(k), k == 1)

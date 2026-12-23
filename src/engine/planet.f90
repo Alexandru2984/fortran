@@ -527,6 +527,9 @@ contains
         ! Sea ice and snow cover follow the surface temperature with a lag.
         if (w%b%moist) then
           target_ice = min(1.0_dp, max(0.0_dp, (-1.0_dp - w%ts(i, j) + drop) / 9.0_dp))
+          ! Greenland and Antarctica outlast any summer: ice sheets live for millennia.
+          if (w%b%surface == SURF_EARTH .and. abs(lat(j)) > 59.0_dp * DEG) &
+            target_ice = max(target_ice, w%land(i, j) * min(1.0_dp, max(0.0_dp, (w%oro(i, j) - 300.0_dp) / 700.0_dp)))
           w%ice(i, j) = w%ice(i, j) + (target_ice - w%ice(i, j)) * dt / (merge(5.0_dp, 12.0_dp, w%land(i, j) > 0.5_dp) * DAY)
         end if
 
