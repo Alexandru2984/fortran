@@ -1,30 +1,38 @@
-FC = gfortran
-CC = gcc
-CFLAGS = -O3 -Wall -Wextra -fstack-protector-strong -D_FORTIFY_SOURCE=2 -fPIE -Wformat -Wformat-security -Werror=format-security -pthread
-FFLAGS = -O3 -Wall -Wextra -fstack-protector-strong -fPIE
+FC      ?= gfortran
+MARCH   ?= x86-64-v3
+BUILD   ?= build
+FFLAGS  ?= -O3 -march=$(MARCH)
+# -frecursive keeps every local on the stack, which the threaded server relies on.
+STD     := -std=f2018 -frecursive -fopenmp -fPIE -Wall -Wextra -Wno-compare-reals \
+           -fstack-protector-strong
+LDFLAGS += -pie -Wl,-z,relro,-z,now
+# Lets the compiler vectorise reductions in the transforms; NaN semantics are kept.
+FAST    := -fno-signed-zeros -fno-trapping-math -fassociative-math -funroll-loops
+
+ENGINE  := kinds spectral shallow_water
+TESTS   := dynamics
+
+OBJ     := $(ENGINE:%=$(BUILD)/%.o)
 
 .PHONY: all test clean
+.SECONDARY:
+all: $(OBJ)
 
-all: build/fortran_server
+$(BUILD)/%.o: src/engine/%.f90 | $(BUILD)
+	$(FC) $(STD) $(FFLAGS) $(EXTRA) -J $(BUILD) -c $< -o $@
 
-build/fortran_server: build/sim.o build/fortran_server.o
-	$(CC) $(CFLAGS) -o build/fortran_server build/sim.o build/fortran_server.o -lgfortran -lm -pie -Wl,-z,relro,-z,now
+$(BUILD)/spectral.o $(BUILD)/shallow_water.o: EXTRA := $(FAST)
+$(BUILD)/spectral.o: $(BUILD)/kinds.o
+$(BUILD)/shallow_water.o: $(BUILD)/spectral.o
 
-build/sim.o: src/sim.f90
-	@mkdir -p build logs
-	$(FC) $(FFLAGS) -c src/sim.f90 -o build/sim.o -J build/
+$(BUILD)/test_%: tests/test_%.f90 $(OBJ)
+	$(FC) $(STD) $(FFLAGS) -I $(BUILD) -J $(BUILD) $< $(OBJ) -o $@ $(LDFLAGS)
 
-build/fortran_server.o: api/server.c
-	@mkdir -p build logs
-	$(CC) $(CFLAGS) -c api/server.c -o build/fortran_server.o
+test: $(TESTS:%=$(BUILD)/test_%)
+	@set -e; for t in $^; do ./$$t; done
 
-build/test_fortran_physics: build/sim.o tests/test_fortran_physics.f90
-	$(FC) $(FFLAGS) tests/test_fortran_physics.f90 build/sim.o -o build/test_fortran_physics -I build/ -pie -Wl,-z,relro,-z,now
-
-test: all build/test_fortran_physics
-	./build/test_fortran_physics
-	chmod +x scripts/test_api.sh
-	./scripts/test_api.sh
+$(BUILD):
+	mkdir -p $@
 
 clean:
-	rm -rf build/* logs/port.info
+	rm -rf $(BUILD)
