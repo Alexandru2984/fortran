@@ -25,7 +25,7 @@ module planet
     real(dp) :: solar = 1361.0_dp            !< W/m2
     real(dp) :: decl = 0.0_dp                !< solar declination, degrees
     real(dp) :: co2 = 420.0_dp               !< ppm
-    real(dp) :: olr_a = 197.0_dp, olr_b = 2.09_dp
+    real(dp) :: olr_a = 212.0_dp, olr_b = 2.09_dp
     real(dp) :: tick = 3600.0_dp             !< seconds per physics step
     integer :: nsub = 3                      !< dynamical steps per tick
     real(dp) :: relax_days = 12.0_dp, drag_days = 9.0_dp
@@ -443,7 +443,7 @@ contains
     real(dp), dimension(NLON, NLAT) :: g, div, w_up, heat
     real(dp) :: dt, sw, olr_a, wind, k_sh, evap, cs, tstrop, ta_mean, dx, dy
     real(dp) :: tx, ty, hx, hy, qs, rh, cond, wet, target_ice, qflux, warm, area, sea
-    real(dp) :: gain, shared, sun, sun_now, sun_year, drop, belt, near
+    real(dp) :: gain, carried, shared, sun, sun_now, sun_year, drop, belt, near
     integer :: i, j, ip, im, jp, jm
 
     dt = w%b%tick
@@ -472,6 +472,10 @@ contains
         w_up(i, j) = 0.35_dp * (w%u(i, j) * hx + w%v(i, j) * hy) - 3000.0_dp * div(i, j) + 90.0_dp * warm
         if (abs(lat(j)) < 30.0_dp * DEG .and. w%b%moist) &
           w_up(i, j) = w_up(i, j) + 0.0022_dp * (w%ts(i, j) - tstrop) * cos(3.0_dp * lat(j))
+        ! Air that is warmer than the surface below it is stable: in the tropics, where rain
+        ! means convection, the ascent stops there. Without this rain feeds on its own heat.
+        if (abs(lat(j)) < 40.0_dp * DEG .and. w%b%moist .and. w_up(i, j) > 0.0_dp) &
+          w_up(i, j) = w_up(i, j) * min(1.0_dp, max(0.0_dp, 1.0_dp - (w%ta(i, j) - w%ts(i, j)) / 3.0_dp))
         w_up(i, j) = min(0.03_dp, max(-0.03_dp, w_up(i, j)))
       end do
       gain = gain + wgt(j) * sum(w%q(:, j) * w_up(:, j))
@@ -479,10 +483,16 @@ contains
     ! Vertical motion only moves water around: remove what it would create globally.
     gain = gain / (2.0_dp * NLON) / max(1.0e-3_dp, area_mean(w%q))
     heat = 0.0_dp
+    carried = 0.0_dp; area = 1.0e-9_dp
+    do j = 1, NLAT
+      sea = wgt(j) * sum(1.0_dp - w%land(:, j))
+      carried = carried + 3.0_dp * mu(j)**2 * sea; area = area + sea
+    end do
+    carried = carried / area         ! so that the oceans as a whole neither gain nor lose
 
     do j = 1, NLAT
       ! Heat carried poleward by currents the model does not have.
-      qflux = merge(26.0_dp, 0.0_dp, w%b%moist .and. .not. w%b%locked) * (3.0_dp * mu(j)**2 - 1.0_dp)
+      qflux = merge(26.0_dp, 0.0_dp, w%b%moist .and. .not. w%b%locked) * (3.0_dp * mu(j)**2 - carried)
       sun_now = insolation(w, 1, j); sun_year = sun_now
       if (w%b%moist .and. .not. w%b%locked) sun_year = insolation_annual(w, j)
       do i = 1, NLON
@@ -682,12 +692,16 @@ contains
     if (ashy) w%ash = ash
     if (w%b%thermo) then
       ! Weak horizontal mixing by unresolved eddies, exact in spectral space.
+      ! Interpolation neither keeps the total heat nor the total water, and with steady
+      ! ascent over the same place the error adds up. So both are put back afterwards.
       call analyse(ta, c)
+      c(1) = area_mean(w%ta)
       do k = 1, NSPEC
         c(k) = c(k) * exp(-w%b%tick * 5.0e5_dp * real(nn(k) * (nn(k) + 1), dp) / w%b%radius**2)
       end do
       call synth(c, w%ta)
-      w%q = max(0.0_dp, q)
+      q = max(0.0_dp, q)
+      w%q = q * (area_mean(w%q) / max(1.0e-9_dp, area_mean(q)))
     else
       w%ta = ta
     end if

@@ -20,17 +20,17 @@ module scenarios
     catalogue_entry('earth-july', 'Earth, July', &
       'Northern summer. The jet weakens and retreats north while the Southern Ocean roars.'), &
     catalogue_entry('typhoon', 'Typhoon season', &
-      'Two tropical cyclones, one in each ocean, live off warm water. Will they reach land?'), &
+      'One cyclone heads for the Philippine Sea, another for Florida. Both live off warm water and die on land.'), &
     catalogue_entry('eruption', 'Toba erupts again', &
-      'A supervolcano in Sumatra loads the air with ash. Watch the cloud spread and the tropics cool.'), &
+      'A supervolcano in Sumatra loads the air with ash. The cloud drifts around the tropics and shades the ground.'), &
     catalogue_entry('snowball', 'Snowball Earth', &
-      'A dim sun and thin greenhouse. Ice has reached the tropics; raise CO2 far enough and it lets go.'), &
+      'The ice is closing in on the equator. Carbon dioxide holds it back, only a brighter sun melts it.'), &
     catalogue_entry('mars', 'Mars, dust season', &
-      'Real Martian relief, a third of the gravity and a dust storm growing over Hellas.'), &
+      'Real Martian relief, a third of the gravity and a dust storm spreading from Hellas.'), &
     catalogue_entry('jupiter', 'Jupiter', &
       'Alternating jets on a planet that turns in ten hours, with a red spot rolling between two of them.'), &
     catalogue_entry('eyeball', 'Tidally locked world', &
-      'One side always faces the star, as may be the case for TRAPPIST-1e. An open sea in a frozen planet.'), &
+      'One side always faces the star, as may be the case for TRAPPIST-1e. One warm sea on a frozen planet.'), &
     catalogue_entry('aquaplanet', 'Ocean planet', &
       'Earth without continents at equinox. The cleanest place to see how rotation makes the jets.'), &
     catalogue_entry('rossby', 'Rossby-Haurwitz wave', &
@@ -87,7 +87,7 @@ contains
     case ('eyeball')
       b%surface = SURF_WATER; b%locked = .true.
       b%radius = 5.86e6_dp; b%omega = 2.0_dp * PI / (6.10_dp * DAY); b%grav = 8.0_dp
-      b%solar = 900.0_dp; b%olr_a = 230.0_dp; b%stir = 0.5_dp; b%drag_days = 4.0_dp; b%relax_days = 0.8_dp
+      b%solar = 900.0_dp; b%olr_a = 215.0_dp; b%stir = 0.5_dp; b%drag_days = 4.0_dp; b%relax_days = 0.8_dp
     case ('rossby')
       b%surface = SURF_GAS; b%thermo = .false.; b%moist = .false.
       b%depth = 9523.0_dp; b%drag_days = 0.0_dp; b%stir = 0.0_dp; b%hyper_hours = 24.0_dp; b%nsub = 6
@@ -123,7 +123,7 @@ contains
 
     select case (w%b%key)
     case ('typhoon')
-      ok = planet_brush(w, 'low', 12.0_dp, 178.0_dp, 600.0_dp, 0.85_dp)
+      ok = planet_brush(w, 'low', 10.0_dp, 150.0_dp, 600.0_dp, 0.85_dp)
       ok = planet_brush(w, 'low', 12.0_dp, -42.0_dp, 600.0_dp, 0.85_dp)
       w%pin_lat = 25.03_dp; w%pin_lon = 121.56_dp
     case ('eruption')
