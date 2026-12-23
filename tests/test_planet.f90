@@ -26,6 +26,7 @@ program test_planet
   call test_climate()
   !$omp section
   call test_water()
+  call test_warm_water()
   call test_abuse()
   !$omp section
   call test_flight()
@@ -93,18 +94,27 @@ contains
 
   !> Broad features that must hold on January Earth.
   subroutine test_climate()
-    type(world), allocatable :: w
+    type(world), allocatable :: w, last
     real(dp), dimension(NLAT) :: u, t, r, us, ts
     real(dp) :: x, s_in, s_out, olr, siberia, seas
-    integer :: k
-    allocate (w)
-    call scenario_start(w, 1, 5_i8)
-    us = 0.0_dp; ts = 0.0_dp
-    do k = 1, 20
-      call run(w, 12)
-      call zonal_means(w, u, t, r)
-      us = us + u / 20; ts = ts + t / 20
+    integer :: k, seed
+    us = 0.0_dp; ts = 0.0_dp; siberia = 0.0_dp; seas = 0.0_dp
+    ! One planet for ten days is weather. Three planets for ten days are closer to climate.
+    !$omp parallel do private(w, u, t, r, k) reduction(+: us, ts, siberia, seas)
+    do seed = 5, 7
+      allocate (w)
+      call scenario_start(w, 1, int(seed, i8))
+      do k = 1, 20
+        call run(w, 12)
+        call zonal_means(w, u, t, r)
+        us = us + u / 60; ts = ts + t / 60
+        siberia = siberia + sample(w%ts, 62.0_dp * DEG, 115.0_dp * DEG) / 60
+        seas = seas + sample(w%ts, 58.0_dp * DEG, 330.0_dp * DEG) / 60
+      end do
+      if (seed == 5) call move_alloc(w, last)
+      if (allocated(w)) deallocate (w)
     end do
+    call move_alloc(last, w)
     x = maxval(us(10:26))
     call check('northern westerly jet (m/s)', x > 12.0_dp .and. x < 60.0_dp, x)
     x = maxval(us(40:56))
@@ -115,7 +125,6 @@ contains
     call check('equator warmer than the winter pole (K)', x > 20.0_dp, x)
     x = area_mean(w%ta)
     call check('global mean temperature (C)', x > 5.0_dp .and. x < 20.0_dp, x)
-    siberia = sample(w%ts, 62.0_dp * DEG, 115.0_dp * DEG); seas = sample(w%ts, 58.0_dp * DEG, 330.0_dp * DEG)
     call check('Siberia colder than the North Atlantic in January (K)', seas - siberia > 8.0_dp, seas - siberia)
     x = 24.0_dp * area_mean(w%rain)
     call check('global rain (mm/day)', x > 1.0_dp .and. x < 5.0_dp, x)
@@ -139,6 +148,38 @@ contains
   end subroutine test_water
 
   !> Every tool at full strength in awkward places, with every dial at its limit.
+  !> Tropical cyclones live over warm water and die over land.
+  subroutine test_warm_water()
+    type(world), allocatable :: w
+    real(dp) :: sea, sand
+    logical :: ok
+    allocate (w)
+    call scenario_start(w, scenario_index('typhoon'), 77_i8)
+    call run(w, 72)
+    sea = spin(w, 19.0_dp, 157.0_dp)
+    call scenario_start(w, scenario_index('typhoon'), 77_i8)
+    ok = planet_brush(w, 'low', 20.0_dp, 15.0_dp, 600.0_dp, 0.85_dp)
+    call run(w, 72)
+    sand = spin(w, 20.0_dp, 15.0_dp)
+    call check('Pacific cyclone still strong after 3 days (1e-5/s)', sea > 9.0_dp, sea)
+    call check('the same over the Sahara has faded (1e-5/s)', ok .and. sand < 0.75_dp * sea, sand)
+  end subroutine test_warm_water
+
+  !> Strongest cyclonic vorticity within 1800 km.
+  real(dp) function spin(w, la, lo)
+    type(world), intent(in) :: w
+    real(dp), intent(in) :: la, lo
+    real(dp) :: z(NLON, NLAT)
+    integer :: i, j
+    call synth(w%dyn%vor(:, 2), z)
+    spin = 0.0_dp
+    do j = 1, NLAT
+      do i = 1, NLON
+        if (distance_km(w, la * DEG, lo * DEG, lat(j), lon(i)) < 1800.0_dp) spin = max(spin, 1.0e5_dp * z(i, j))
+      end do
+    end do
+  end function spin
+
   subroutine test_abuse()
     type(world), allocatable :: w
     character(8), parameter :: TOOLS(12) = [character(8) :: 'low', 'high', 'jet', 'heat', 'cold', 'wet', 'dry', &

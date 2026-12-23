@@ -48,7 +48,7 @@ contains
     select case (FIELDS(k)%key)
     case ('temp')
       g = w%ta
-      if (w%b%thermo) g = g - LAPSE * max(0.0_dp, w%oro)
+      if (w%b%thermo) g = g - w%b%lapse * max(0.0_dp, w%oro)
     case ('wind');   g = hypot(w%u, w%v)
     case ('height'); g = 0.1_dp * (w%b%depth + w%z)
     case ('vort');   call synth(w%dyn%vor(:, 2), g); g = 1.0e5_dp * g
@@ -76,10 +76,10 @@ contains
         b = 0.8_sp * max(abs(a), abs(b)); a = -b
       end if
       if (lo >= 0.0_sp .and. FIELDS(k)%key == 'wind') a = 0.0_sp
-      s = max(1.0e-3_sp, (b - a) / 4.0_sp)
+      s = max(1.0e-3_sp, (b - a) / 8.0_sp)
       s = s / 10.0_sp**floor(log10(s))
       s = merge(1.0_sp, merge(2.0_sp, merge(5.0_sp, 10.0_sp, s <= 5.0_sp), s <= 2.0_sp), s <= 1.0_sp) &
-          * 10.0_sp**floor(log10(max(1.0e-3_sp, (b - a) / 4.0_sp)))
+          * 10.0_sp**floor(log10(max(1.0e-3_sp, (b - a) / 8.0_sp)))
       lo = s * floor(a / s); hi = s * ceiling(b / s)
       if (hi - lo < s) hi = lo + s
     end select

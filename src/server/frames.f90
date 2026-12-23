@@ -94,7 +94,7 @@ contains
     call m%kv_num('rotation', w%d%rotation, 2); call m%kv_num('sun', w%d%sun, 2); call m%kv_num('co2', w%d%co2, 0)
     call m%kv_num('decl', w%d%decl, 1); call m%kv_num('storminess', w%d%storminess, 2); call m%put('}')
     call m%key('stats'); call m%put('{')
-    call m%kv_num('temp', area_mean(w%ta - merge(LAPSE, 0.0_dp, w%b%thermo) * max(0.0_dp, w%oro)), 2)
+    call m%kv_num('temp', area_mean(w%ta - merge(w%b%lapse, 0.0_dp, w%b%thermo) * max(0.0_dp, w%oro)), 2)
     call m%kv_num('wind', sqrt(maxval(w%u**2 + w%v**2)), 1); call m%kv_num('rain', 24 * area_mean(w%rain), 2)
     call m%kv_num('ice', 100 * area_mean(w%ice), 1); call m%kv_num('cloud', 100 * area_mean(w%cloud), 0)
     call m%kv_num('ash', area_mean(w%ash), 3); call m%put('}')

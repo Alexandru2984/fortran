@@ -279,9 +279,9 @@ def planets():
     b.new("earth-january", 5)
     b.post("/api/world/butterfly", lat=40, lon=-60)
     r1 = frame(b.post("/api/world/step", n=24)[2])[0]["twin_rms"]
-    for _ in range(7):
+    for _ in range(15):
         m = frame(b.post("/api/world/step", n=24)[2])[0]
-    check(0 < r1 < 5 and m["twin_rms"] > 2 * r1, f"the butterfly matters ({r1} m, then {m['twin_rms']} m)")
+    check(0 < r1 < 5 and m["twin_rms"] > 3 * r1, f"the butterfly matters ({r1} m, then {m['twin_rms']} m)")
     b.post("/api/world/butterfly", off=1)
     check("twin_rms" not in frame(b.get("/api/frame")[2])[0], "butterfly off")
     s, _, t = a.get("/api/terrain")
@@ -391,7 +391,7 @@ def exhaustion():
             g = Visitor("198.51.100.11", port)
             g.new()
             seen, codes = set(), set()
-            for _ in range(12):
+            for _ in range(60):
                 with cf.ThreadPoolExecutor(8) as pool:
                     answers = [j.result() for j in [pool.submit(g.post, "/api/world/step", n=24) for _ in range(8)]]
                 seen |= {a[0] for a in answers}

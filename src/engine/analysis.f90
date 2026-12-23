@@ -190,8 +190,8 @@ contains
     r%land = sample(w%land, la, lo)
     r%air = sample(w%ta, la, lo); r%surface = sample(w%ts, la, lo)
     if (w%b%thermo) then
-      r%air = r%air - LAPSE * max(0.0_dp, r%elevation)
-      r%surface = r%surface - LAPSE * max(0.0_dp, r%elevation)
+      r%air = r%air - w%b%lapse * max(0.0_dp, r%elevation)
+      r%surface = r%surface - w%b%lapse * max(0.0_dp, r%elevation)
     end if
     q = max(1.0e-3_dp, sample(w%q, la, lo))
     r%humidity = min(100.0_dp, 100.0_dp * q / qsat(r%air))
@@ -382,7 +382,7 @@ contains
         end do
       end if
       zs(:, :, n) = real(w%z, sp)
-      plume(:, n) = [sample(w%ta, la, lo) - LAPSE * max(0.0_dp, sample(w%oro, la, lo)), w%b%depth + sample(w%z, la, lo), &
+      plume(:, n) = [sample(w%ta, la, lo) - w%b%lapse * max(0.0_dp, sample(w%oro, la, lo)), w%b%depth + sample(w%z, la, lo), &
                      hypot(sample(w%u, la, lo), sample(w%v, la, lo)), max(0.0_dp, sample(w%rain, la, lo))]
     end do
   end subroutine ensemble_member

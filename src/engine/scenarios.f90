@@ -20,7 +20,7 @@ module scenarios
     catalogue_entry('earth-july', 'Earth, July', &
       'Northern summer. The jet weakens and retreats north while the Southern Ocean roars.'), &
     catalogue_entry('typhoon', 'Typhoon season', &
-      'September in the western Pacific with two tropical cyclones already on the map.'), &
+      'Two tropical cyclones, one in each ocean, live off warm water. Will they reach land?'), &
     catalogue_entry('eruption', 'Toba erupts again', &
       'A supervolcano in Sumatra loads the air with ash. Watch the cloud spread and the tropics cool.'), &
     catalogue_entry('snowball', 'Snowball Earth', &
@@ -78,7 +78,7 @@ contains
       b%radius = 3.3895e6_dp; b%omega = 7.088e-5_dp; b%grav = 3.71_dp; b%depth = 9000.0_dp
       b%solar = 590.0_dp; b%decl = -20.0_dp; b%co2 = 6.0_dp
       b%olr_a = 228.0_dp; b%olr_b = 2.0_dp; b%nsub = 6; b%stir = 0.8_dp
-      b%relax_days = 4.0_dp; b%drag_days = 5.0_dp
+      b%relax_days = 4.0_dp; b%drag_days = 5.0_dp; b%lapse = 2.5e-3_dp
     case ('jupiter')
       b%surface = SURF_GAS; b%thermo = .false.; b%moist = .false.
       b%radius = 7.1492e7_dp; b%omega = 1.7585e-4_dp; b%grav = 24.79_dp; b%depth = 20000.0_dp
@@ -123,8 +123,8 @@ contains
 
     select case (w%b%key)
     case ('typhoon')
-      ok = planet_brush(w, 'low', 15.0_dp, 138.0_dp, 520.0_dp, 0.75_dp)
-      ok = planet_brush(w, 'low', 17.0_dp, -48.0_dp, 480.0_dp, 0.6_dp)
+      ok = planet_brush(w, 'low', 12.0_dp, 178.0_dp, 600.0_dp, 0.85_dp)
+      ok = planet_brush(w, 'low', 12.0_dp, -42.0_dp, 600.0_dp, 0.85_dp)
       w%pin_lat = 25.03_dp; w%pin_lon = 121.56_dp
     case ('eruption')
       ok = planet_brush(w, 'volcano', 2.6_dp, 98.8_dp, 700.0_dp, 1.0_dp)

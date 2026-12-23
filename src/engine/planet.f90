@@ -32,6 +32,7 @@ module planet
     real(dp) :: stir = 1.0_dp                !< storm seeding amplitude
     real(dp) :: hyper_hours = 8.0_dp
     logical :: locked = .false.              !< the sun stands still in the sky
+    real(dp) :: lapse = 6.5e-3_dp            !< cooling with height over terrain, K/m
     logical :: thermo = .true.               !< run the energy and water budget
     logical :: moist = .true.
   end type body
@@ -84,7 +85,6 @@ module planet
   end type stencil
 
   !> Fall of temperature with height; model temperatures are reduced to sea level.
-  real(dp), parameter, public :: LAPSE = 6.5e-3_dp
 
   public :: planet_init_module, planet_blank, planet_tick, planet_refresh, planet_brush
   public :: planet_set_pin, planet_release_balloon, sample, qsat, insolation, distance_km
@@ -353,6 +353,7 @@ contains
     dvor = (0.0_dp, 0.0_dp); dphi = (0.0_dp, 0.0_dp)
     if (w%b%thermo) call physics(w, dphi)
     if (w%b%stir * w%d%storminess > 0.0_dp) call stir(w, dvor)
+    if (w%b%moist .and. .not. w%b%locked) call feed_cyclones(w, dvor)
     do k = 1, w%b%nsub
       call sw_step(w%dyn, c, w%phis, dvor, dphi, w%u, w%v)
     end do
@@ -488,7 +489,7 @@ contains
         if (w%b%locked) sun_now = insolation(w, i, j)
         sun = sun_now
         if (.not. w%b%locked) sun = sun_now + (sun_year - sun_now) * (0.25_dp + 0.5_dp * (1.0_dp - w%land(i, j)))
-        drop = LAPSE * max(0.0_dp, w%oro(i, j))
+        drop = w%b%lapse * max(0.0_dp, w%oro(i, j))
         wind = sqrt(w%u(i, j)**2 + w%v(i, j)**2)
         sea = 1.0_dp - w%land(i, j)
 
@@ -563,6 +564,47 @@ contains
     dphi(1) = (0.0_dp, 0.0_dp)
   end subroutine physics
 
+  !> Tropical cyclones draw their energy from warm water. The grid is far too coarse for an
+  !> eye wall, so vortices that already spin fast over warm water are strengthened in proportion
+  !> to the heat on offer, until the wind reaches what such water can sustain. Warm is
+  !> relative to the tropical mean, as for potential intensity (Vecchi and Soden 2007).
+  !> Over land or cold water the supply stops and drag wins.
+  subroutine feed_cyclones(w, dvor)
+    type(world), intent(in) :: w
+    complex(dp), intent(inout) :: dvor(NSPEC)
+    real(dp), parameter :: RATE = 1.0_dp / (0.5_dp * DAY), TOP_WIND = 70.0_dp, SEED = 5.5e-5_dp
+    real(dp) :: z(NLON, NLAT), g(NLON, NLAT), spin, fuel, wind, mean, area
+    complex(dp) :: d(NSPEC)
+    integer :: i, j, a, b
+    mean = 0.0_dp; area = 0.0_dp
+    do j = 1, NLAT
+      if (abs(lat(j)) > 25.0_dp * DEG) cycle
+      mean = mean + wgt(j) * sum(w%ts(:, j)); area = area + wgt(j) * NLON
+    end do
+    mean = mean / area
+    call synth(w%dyn%vor(:, 2), z)
+    g = 0.0_dp
+    do j = 3, NLAT - 2
+      if (abs(lat(j)) < 5.0_dp * DEG .or. abs(lat(j)) > 30.0_dp * DEG) cycle
+      do i = 1, NLON
+        spin = z(i, j) * sign(1.0_dp, mu(j) * w%b%omega)
+        if (spin < SEED .or. w%land(i, j) > 0.5_dp .or. w%ts(i, j) < mean - 4.0_dp) cycle
+        fuel = min(1.0_dp, (w%ts(i, j) - mean + 4.0_dp) / 3.0_dp) * (1.0_dp - w%land(i, j))
+        wind = 0.0_dp
+        do b = -2, 2
+          do a = -2, 2
+            wind = max(wind, w%u(modulo(i + a - 1, NLON) + 1, j + b)**2 + w%v(modulo(i + a - 1, NLON) + 1, j + b)**2)
+          end do
+        end do
+        g(i, j) = z(i, j) * RATE * fuel * min(1.0_dp, (spin - SEED) / 2.0e-5_dp) * max(0.0_dp, 1.0_dp - sqrt(wind) / TOP_WIND)
+      end do
+    end do
+    if (maxval(abs(g)) <= 0.0_dp) return
+    call analyse(g, d)
+    d(1) = (0.0_dp, 0.0_dp)
+    dvor = dvor + d
+  end subroutine feed_cyclones
+
   !> Planetary albedo: clouds and ash above a surface that reflects as well.
   pure real(dp) function albedo(w, i, j) result(a)
     type(world), intent(in) :: w
@@ -588,7 +630,7 @@ contains
       s = insolation(w, 1, j)
       do i = 1, NLON
         if (w%b%locked) s = insolation(w, i, j)
-        drop = LAPSE * max(0.0_dp, w%oro(i, j))
+        drop = w%b%lapse * max(0.0_dp, w%oro(i, j))
         incoming = incoming + share * wgt(j) * s
         reflected = reflected + share * wgt(j) * s * albedo(w, i, j)
         outgoing = outgoing + share * wgt(j) * (a + w%b%olr_b * (0.7_dp * w%ts(i, j) + 0.3_dp * w%ta(i, j) - drop))
