@@ -14,6 +14,7 @@ module http
     character(1024) :: query = ''
     character(BODY_MAX) :: body = ''
     character(32) :: world = ''              !< X-World header: the private planet
+    logical :: own_header = .false.          !< X-World was sent, so this is not a foreign form
     character(64) :: client = ''             !< X-Real-IP, set by the reverse proxy
     character(48) :: if_none_match = ''
     logical :: keep_alive = .true.
@@ -23,7 +24,7 @@ module http
 
   integer, parameter, public :: PARSE_MORE = 0, PARSE_OK = 1
 
-  public :: parse_request, param, param_num, param_int, status_text
+  public :: parse_request, param, param_num, param_int, status_text, client_key
 
 contains
 
@@ -111,8 +112,15 @@ contains
         case ('connection')
           if (index(lower(v), 'close') > 0) r%keep_alive = .false.
         case ('x-world')
-          if (len(v) /= 32 .or. verify(v, '0123456789abcdef') > 0 .or. r%world /= '') return
-          r%world = v
+          if (r%own_header) return
+          r%own_header = .true.
+          if (v == 'none') then
+            r%world = ''
+          else if (len(v) == 32 .and. verify(v, '0123456789abcdef') == 0) then
+            r%world = v
+          else
+            return
+          end if
         case ('x-real-ip')
           if (len(v) > len(r%client) .or. verify(v, '0123456789abcdefABCDEF.:') > 0) return
           r%client = v
@@ -216,6 +224,39 @@ contains
     if (abs(x - anint(x)) > 0.0_dp) ok = .false.
     if (ok) i = nint(x)
   end subroutine param_int
+
+  !> What counts as one visitor: an IPv4 address or an IPv6 /64 network.
+  pure function client_key(ip) result(key)
+    character(*), intent(in) :: ip
+    character(64) :: key
+    character(4) :: g(8), tail(8)
+    integer :: k, nh, nt, start
+    logical :: after
+    key = ip
+    if (ip == '') key = 'local'
+    if (index(ip, ':') == 0 .or. index(ip, '.') > 0) return
+    g = '0'; tail = '0'; nh = 0; nt = 0; after = .false.; start = 1
+    do k = 1, len_trim(ip) + 1
+      if (k <= len_trim(ip)) then
+        if (ip(k:k) /= ':') cycle
+      end if
+      if (k > start) then
+        if (k - start > 4 .or. nh + nt >= 8) return
+        if (after) then
+          nt = nt + 1; tail(nt) = ip(start:k - 1)
+        else
+          nh = nh + 1; g(nh) = ip(start:k - 1)
+        end if
+      else if (k > 1 .and. k <= len_trim(ip)) then
+        after = .true.
+      end if
+      start = k + 1
+    end do
+    do k = 1, nt
+      g(8 - nt + k) = tail(k)
+    end do
+    key = trim(g(1)) // ':' // trim(g(2)) // ':' // trim(g(3)) // ':' // trim(g(4)) // '::/64'
+  end function client_key
 
   pure function status_text(code) result(s)
     integer, intent(in) :: code

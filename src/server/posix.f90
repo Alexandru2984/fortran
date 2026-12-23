@@ -119,11 +119,20 @@ module posix
     end function c_errno
   end interface
 
+  !> Raised by SIGINT and SIGTERM; the loops of the server look at it.
+  integer(c_int), volatile, bind(c, name='fw_stop_flag'), public :: stopping = 0
+
+  public :: on_signal
   public :: c_socket, c_setsockopt, c_bind, c_listen, c_accept4, c_recv, c_send, c_close, c_poll, c_pipe2
   public :: c_write, c_read, c_signal
   public :: errno, monotonic, wall_clock, random_token, rename_file, port_order, parse_ipv4
 
 contains
+
+  subroutine on_signal(sig) bind(c)
+    integer(c_int), value :: sig
+    stopping = sig
+  end subroutine on_signal
 
   integer(c_int) function errno()
     integer(c_int), pointer :: e

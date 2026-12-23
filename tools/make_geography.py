@@ -6,7 +6,7 @@ Usage: make_geography.py ETOPO5.csv MOLA_4ppd.img ne_110m_land.geojson ne_110m_l
 Outputs
   src/engine/geography_data.f90   relief (m) and land fraction on the T42 grid
   src/engine/coast_data.f90       simplified coastlines for the printed chart
-  web/data/coast.json             the same for the browser, degrees * 100, delta encoded
+  frontend/data/coast.json             the same for the browser, degrees * 100, delta encoded
 
 Sources: NOAA ETOPO5, NASA MGS MOLA MEGDR (4 px/degree), Natural Earth 1:110m.
 Only needed when the grid or the source data change; the outputs are committed.
@@ -123,7 +123,7 @@ def encode(path, tol, min_pts):
     return out
 
 
-dest = ROOT / "web/data"
+dest = ROOT / "frontend/data"
 dest.mkdir(parents=True, exist_ok=True)
 coast = {"land": encode(land_json, 0.12, 4), "lakes": encode(lakes_json, 0.12, 5)}
 (dest / "coast.json").write_text(json.dumps(coast, separators=(",", ":")))

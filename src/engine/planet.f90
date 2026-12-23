@@ -571,24 +571,20 @@ contains
     a = ac + (1.0_dp - ac)**2 * as / (1.0_dp - ac * as)
   end function albedo
 
-  !> Global means of incoming, reflected and outgoing radiation (W/m2).
+  !> Global means of incoming, reflected and outgoing radiation (W/m2). What is left over
+  !> warms the planet; off equinox most of it moves in and out of the ocean.
   pure subroutine planet_radiation(w, incoming, reflected, outgoing)
     type(world), intent(in) :: w
     real(dp), intent(out) :: incoming, reflected, outgoing
-    real(dp) :: sun, year, s, a, drop, share
+    real(dp) :: s, a, drop, share
     integer :: i, j
     incoming = 0.0_dp; reflected = 0.0_dp; outgoing = 0.0_dp
     a = w%b%olr_a - 5.35_dp * log(max(1.0_dp, w%d%co2) / max(1.0_dp, w%b%co2))
     share = 1.0_dp / (2.0_dp * NLON)
     do j = 1, NLAT
-      sun = insolation(w, 1, j); year = sun
-      if (w%b%moist .and. .not. w%b%locked) year = insolation_annual(w, j)
+      s = insolation(w, 1, j)
       do i = 1, NLON
-        if (w%b%locked) then
-          s = insolation(w, i, j)
-        else
-          s = sun + (year - sun) * (0.25_dp + 0.5_dp * (1.0_dp - w%land(i, j)))
-        end if
+        if (w%b%locked) s = insolation(w, i, j)
         drop = LAPSE * max(0.0_dp, w%oro(i, j))
         incoming = incoming + share * wgt(j) * s
         reflected = reflected + share * wgt(j) * s * albedo(w, i, j)
