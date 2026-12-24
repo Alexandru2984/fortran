@@ -2,6 +2,7 @@
 
 import { el, bars } from './plots.js';
 import { wrap } from './view.js';
+import { send } from './share.js';
 
 const $ = (id) => document.getElementById(id);
 const sleep = (ms) => new Promise((r) => { setTimeout(r, ms); });
@@ -16,7 +17,8 @@ export class Challenge {
     this.app = app;
     Object.assign(this, tools);
     this.run = 0;
-    tools.panels.onChallenge = () => this.enter().catch((e) => this.fail(e));
+    $('daily-go').addEventListener('click', () => this.begin());
+    $('daily-back').addEventListener('click', () => { tools.panels.onLeaveChallenge(); this.missions.menu().catch(this.failure); });
     tools.panels.onLeaveChallenge = () => {
       this.run += 1;
       this.show(this.net.hasWorld() ? 'own' : 'live');
@@ -25,6 +27,8 @@ export class Challenge {
     $('player-next').addEventListener('click', () => this.rename(Math.floor(Math.random() * this.app.catalogue.names[0].length ** 2)));
     $('replay').addEventListener('click', () => this.enter().catch((e) => this.fail(e)));
   }
+
+  begin() { this.enter().catch((e) => this.fail(e)); }
 
   fail(e) {
     if (e.code === 'preparing') {
@@ -170,13 +174,7 @@ export class Challenge {
     const rows = Array.from({ length: Math.ceil(r.histogram.length / width) }, (_, i) => ({
       name: `${i * width * 100}–${(i + 1) * width * 100} km`, value: r.histogram.slice(i * width, (i + 1) * width).reduce((a, b) => a + b, 0) })).slice(0, 12);
     $('result-plot').replaceChildren(r.guesses > 4 ? bars({ title: 'Everybody’s error today', unit: 'forecasts', rows, mark: Math.min(rows.length - 1, Math.floor(r.km / 100 / width)) }) : '');
-    $('result-share').onclick = async () => {
-      const text = `Fortran Weather, ${r.date}: my 72-hour forecast for low ${this.day.storm} was ${Math.round(r.km)} km off (${r.points}/100). ${location.origin}/#challenge`;
-      if (navigator.share && matchMedia('(pointer: coarse)').matches) await navigator.share({ text }).catch(() => {});
-      else {
-        try { await navigator.clipboard.writeText(text); this.notice('Result copied.'); } catch { this.notice(text); }
-      }
-    };
+    $('result-share').onclick = () => send(`Fortran Weather, ${r.date}: my 72-hour forecast for low ${this.day.storm} was ${Math.round(r.km)} km off (${r.points}/100). ${location.origin}/#challenge`, this.notice);
     this.stats();
     this.boards(r.top);
   }

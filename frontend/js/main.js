@@ -8,6 +8,7 @@ import { FIELD_ORDER, field as fieldInfo, theme as readTheme, colour } from './p
 import { el } from './plots.js';
 import { Panels, CLIMATE } from './panels.js';
 import { Challenge } from './challenge.js';
+import { Missions } from './missions.js';
 
 const $ = (id) => document.getElementById(id);
 const LIVE_MS = 2000;
@@ -68,6 +69,7 @@ export function failure(e) {
   }
   if (e.code === 'gone') {
     net.setWorld('');
+    app.recipe = null;
     show('live');
     notice('Your planet is gone: it was idle for 40 minutes, or you started three newer ones. This is the public planet.');
   } else notice(e.message);
@@ -106,14 +108,18 @@ export function present(frame, ms = 0) {
   duration = ms;
   dirty = true;
   if (!scene) flat(frame);
-  if (adapt.surface !== frame.meta.surface) adapt(frame.meta.surface);
+  missions.onFrame(frame);
+  adapt(frame.meta.surface);
   clock();
   panels.onFrame(frame);
 }
 
-/** Offer only what the planet has: no ice on Jupiter, no rain on Mars. */
+/** Offer only what the planet has, no ice on Jupiter, no rain on Mars, and what the mission allows. */
 function adapt(surface) {
-  adapt.surface = surface;
+  const rules = missions.rules();
+  const key = `${surface} ${rules?.key} ${rules?.left}`;
+  if (adapt.key === key) return;
+  adapt.key = key;
   const has = CLIMATE[surface];
   const dry = ['water', 'ice'];
   const gone = { field: [...(has.water ? [] : dry), ...(has.warmth ? [] : ['temp'])], tool: [...(has.water ? [] : ['wet', 'dry', 'ice']), ...(has.warmth ? [] : ['heat', 'cold'])] };
@@ -121,8 +127,14 @@ function adapt(surface) {
     b.hidden = gone.field.includes(b.value);
     if (b.value === 'synoptic') b.textContent = has.water ? fieldInfo('synoptic').short : 'Chart';
   }
-  for (const b of $('tools').querySelectorAll('button')) b.hidden = gone.tool.includes(b.value);
-  if (gone.tool.includes(app.tool)) setTool(app.tool);
+  const allowed = rules?.tools.split(' ');
+  for (const b of $('tools').querySelectorAll('button')) {
+    b.hidden = allowed ? !allowed.includes(b.value) : gone.tool.includes(b.value);
+    b.disabled = app.mode === 'challenge' || rules?.left === 0;
+    if (app.tool === b.value && (b.hidden || b.disabled)) setTool(app.tool);
+  }
+  $('size').max = rules ? rules.reach : 4000;
+  setSize(Number($('size').value));
   if (gone.field.includes(app.field)) setField('synoptic');
 }
 
@@ -212,6 +224,7 @@ async function beat() {
 // ------------------------------------------------------------------ planets
 
 export function show(mode) {
+  const paused = mode === 'own' && Boolean(app.recipe?.mission);      // plan first, then run
   app.mode = mode;
   app.strands = null; app.routes = null; app.marks = null; app.tracks = null; app.difference = false; app.mute = null;
   app.twinLog = [];
@@ -220,44 +233,46 @@ export function show(mode) {
   $('play').disabled = mode !== 'own';
   $('speed').disabled = mode !== 'own';
   for (const b of $('tools').querySelectorAll('button')) b.disabled = mode === 'challenge';
+  for (const b of $('fields').children) b.setAttribute('aria-pressed', String(b.value === app.field));
+  adapt.key = '';
   if (mode === 'challenge') {
     if (app.tool) setTool(app.tool);
     $('hint').hidden = true;
   }
-  setPlaying(true);
+  setPlaying(!paused);
   panels.onMode();
-  if (mode !== 'challenge') {
-    terrain(mode === 'live', false).catch(failure);
-    beat();
-  } else clearTimeout(timer);
+  clearTimeout(timer);
+  if (mode === 'challenge') return;
+  if (paused) refreshFrame();
+  else beat();
+  terrain(mode === 'live', false).catch(failure);
+}
+
+/** Go to a planet the server has just made for us. */
+function enter(world, recipe) {
+  net.setWorld(world);
+  app.recipe = recipe;
+  address();
+  show('own');
 }
 
 /** Make sure there is a private planet, copying the public one if necessary. */
 export async function own() {
   if (app.mode === 'own') return;
   const r = await net.postJson('world', { scenario: 'live' }, { shared: true });
-  net.setWorld(r.world);
-  app.recipe = null;
-  address();
-  show('own');
+  enter(r.world, null);
   notice('This is now your own copy of the planet. Do what you like with it.');
 }
 
 export async function begin(scenario, seed) {
   const r = await net.postJson('world', seed === undefined ? { scenario } : { scenario, seed }, { shared: true });
-  net.setWorld(r.world);
-  app.recipe = { scenario, seed: r.seed };
-  address();
-  show('own');
+  enter(r.world, { scenario, seed: r.seed });
 }
 
 /** A planet somebody shared, from the moment it was shared. */
 async function openCard(card) {
   const r = await net.postJson('world', { scenario: 'card', id: card }, { shared: true });
-  net.setWorld(r.world);
-  app.recipe = { card };
-  address();
-  show('own');
+  enter(r.world, { card });
   notice('This is your own copy of the shared planet. Its future is up to you.');
 }
 
@@ -291,7 +306,22 @@ function setPlaying(on) {
   $('play').setAttribute('aria-pressed', String(on));
   $('play').querySelector('span').textContent = on ? 'Pause' : 'Run';
   document.body.dataset.playing = on;
-  if (on && app.mode === 'own') beat();
+}
+
+function toggle() {
+  setPlaying(!app.playing);
+  if (app.playing) beat();
+}
+
+function setSpeed(n) {
+  app.speed = n;
+  $('speed').querySelector('span').textContent = ['Slow', 'Medium', 'Fast'][n];
+}
+
+function setSize(km) {
+  app.size = km;
+  $('size-out').textContent = `${km} km`;
+  dirty = true;
 }
 
 export function setField(key) {
@@ -419,19 +449,18 @@ function setNight(mode) {
 // ------------------------------------------------------------------ start
 
 const panels = new Panels(app, { net, view, own, begin, leave, notice, failure, enqueue, redraw, refreshFrame, show });
-const challenge = new Challenge(app, { net, view, present, notice, failure, redraw, show, panels });
+const missions = new Missions(app, { net, view, panels, notice, failure, enter, setPlaying, setSpeed });
+const challenge = new Challenge(app, { net, view, present, notice, failure, redraw, show, panels, missions });
+panels.missions = missions;
 
 function wire() {
   $('fields').replaceChildren(...FIELD_ORDER.map((k) => el('button', {
     type: 'button', value: k, 'aria-pressed': String(k === app.field), onclick: () => setField(k), title: fieldInfo(k).name }, fieldInfo(k).short)));
   for (const b of $('tools').querySelectorAll('button')) b.addEventListener('click', () => setTool(b.value));
-  $('size').addEventListener('input', (e) => { app.size = Number(e.target.value); $('size-out').textContent = `${app.size} km`; dirty = true; });
+  $('size').addEventListener('input', (e) => setSize(Number(e.target.value)));
   $('strength').addEventListener('input', (e) => { app.strength = Number(e.target.value); $('strength-out').textContent = `${Math.round(app.strength * 100)}%`; });
-  $('play').addEventListener('click', () => setPlaying(!app.playing));
-  $('speed').addEventListener('click', () => {
-    app.speed = (app.speed + 1) % SPEEDS.length;
-    $('speed').querySelector('span').textContent = ['Slow', 'Medium', 'Fast'][app.speed];
-  });
+  $('play').addEventListener('click', toggle);
+  $('speed').addEventListener('click', () => setSpeed((app.speed + 1) % SPEEDS.length));
   $('back-live').addEventListener('click', leave);
   $('globe').addEventListener('click', () => {
     view.globe = !view.globe;
@@ -472,7 +501,7 @@ function wire() {
     if (e.ctrlKey || e.metaKey || e.altKey || /^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)) return;
     if (e.key === ' ' && e.target.tagName !== 'BUTTON' && e.target.tagName !== 'SUMMARY') {
       e.preventDefault();
-      if (app.mode === 'own') setPlaying(!app.playing);
+      if (app.mode === 'own') toggle();
     } else if (e.key >= '1' && e.key <= '8') {
       const b = $('fields').children[Number(e.key) - 1];
       if (!b.hidden) b.click();
@@ -487,6 +516,13 @@ function wire() {
     view.resize(e.contentRect.width, e.contentRect.height);
     dirty = true;
   }).observe($('stage'));
+}
+
+/** Links to #challenge go straight to today's storm. */
+function daily() {
+  if (location.hash !== '#challenge') return;
+  challenge.begin();
+  panels.open('challenge');
 }
 
 async function start() {
@@ -505,7 +541,6 @@ async function start() {
   }
   const q = new URLSearchParams(location.search);
   if (FIELD_ORDER.includes(q.get('field'))) app.field = q.get('field');
-  for (const b of $('fields').children) b.setAttribute('aria-pressed', String(b.value === app.field));
 
   const [coast, catalogue] = await Promise.all([
     fetch('/data/coast.json').then((r) => r.json()), net.getJson('catalogue', {}, { shared: true }), terrain(true, true)]);
@@ -517,17 +552,19 @@ async function start() {
   const seed = /^\d{1,9}$/.test(q.get('seed') || '') ? Number(q.get('seed')) : undefined;
   let asked = null;
   if (q.has('card')) asked = { card: q.get('card') };
+  else if (missions.about(q.get('mission'))) asked = { mission: q.get('mission') };
   else if (catalogue.scenarios.some((s) => s.key === scenario)) asked = { scenario, seed };
   let had = null;
   try { had = JSON.parse(sessionStorage.getItem('recipe')); } catch { /* not ours */ }
   // A reload keeps the planet of this tab; a link to another one starts that one.
-  if (net.hasWorld() && (!asked || (had && ['card', 'scenario', 'seed'].every((k) => had[k] === asked[k])))) {
+  if (net.hasWorld() && (!asked || (had && ['card', 'mission', 'scenario', 'seed'].every((k) => had[k] === asked[k])))) {
     app.recipe = had;
     address();
     show('own');
   } else {
     try {
       if (asked?.card) await openCard(asked.card);
+      else if (asked?.mission) await missions.start(asked.mission);
       else if (asked) await begin(scenario, seed);
       else show('live');
     } catch (e) {
@@ -535,7 +572,7 @@ async function start() {
       failure(e);
     }
   }
-  if (location.hash === '#challenge') panels.open('challenge');
+  daily();
   requestAnimationFrame(draw);
 }
 
@@ -544,4 +581,4 @@ start().catch((e) => {
   $('retry').hidden = false;
 });
 $('retry').addEventListener('click', () => location.reload());
-window.addEventListener('hashchange', () => { if (location.hash === '#challenge') panels.open('challenge'); });
+window.addEventListener('hashchange', daily);

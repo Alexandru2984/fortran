@@ -59,7 +59,7 @@ curl -s -H "X-World: $W" -o mars.png "$API/chart.png?field=ash"</code></pre>
   <div class="scroll"><table class="api">
     <thead><tr><th scope="col">GET</th><th scope="col">Parameters</th><th scope="col">Answer</th></tr></thead>
     <tbody>
-      <tr><th scope="row">/api/catalogue</th><td></td><td>Scenarios, fields and the latitudes of the grid</td></tr>
+      <tr><th scope="row">/api/catalogue</th><td></td><td>Scenarios, missions with their rules, fields and the latitudes of the grid</td></tr>
       <tr><th scope="row">/api/frame</th><td>field</td><td>Maps of height, wind and one field in the binary format below, with storms, fronts, highs and lows</td></tr>
       <tr><th scope="row">/api/terrain</th><td></td><td>Relief and land share, same format</td></tr>
       <tr><th scope="row">/api/point</th><td>lat, lon</td><td>Weather at a place. Without parameters: the pinned place and its hourly history. Mars has no rain and Jupiter no ground, so those values are left out</td></tr>
@@ -68,6 +68,7 @@ curl -s -H "X-World: $W" -o mars.png "$API/chart.png?field=ash"</code></pre>
       <tr><th scope="row">/api/bulletin</th><td></td><td>The shipping forecast</td></tr>
       <tr><th scope="row">/api/chart.png</th><td>field</td><td>A chart, 1200 by 625 pixels</td></tr>
       <tr><th scope="row">/api/daily</th><td></td><td>Today's challenge, the track of the storm so far and the best forecasts</td></tr>
+      <tr><th scope="row">/api/missions</th><td></td><td>How often each mission was finished and won, and the fewest moves so far</td></tr>
       <tr><th scope="row">/api/card.png</th><td>id</td><td>The chart of a shared planet</td></tr>
       <tr><th scope="row">/api/health</th><td></td><td>Whether the server is up, and how many private planets are in use</td></tr>
     </tbody>
@@ -78,7 +79,7 @@ curl -s -H "X-World: $W" -o mars.png "$API/chart.png?field=ash"</code></pre>
   <div class="scroll"><table class="api">
     <thead><tr><th scope="col">POST</th><th scope="col">Parameters</th><th scope="col">Effect</th></tr></thead>
     <tbody>
-      <tr><th scope="row">/api/world</th><td>scenario, seed</td><td>Starts a planet. The scenario <code>live</code> copies the public one, <code>card</code> with an <code>id</code> a shared one. The same seed gives the same weather</td></tr>
+      <tr><th scope="row">/api/world</th><td>scenario, seed</td><td>Starts a planet. The scenario <code>live</code> copies the public one, <code>card</code> with an <code>id</code> a shared one, <code>mission</code> with an <code>id</code> a mission. The same seed gives the same weather</td></tr>
       <tr><th scope="row">/api/share</th><td></td><td>Stores the planet as it is and returns the path of its page. Ten a day for each visitor, kept for at least a week after the last visit</td></tr>
       <tr><th scope="row">/api/world/step</th><td>n (1 to 24), field</td><td>Moves time forward and returns a frame</td></tr>
       <tr><th scope="row">/api/world/brush</th><td>tool, lat, lon, radius (km), strength (0 to 1), field</td><td>Applies a tool and returns a frame</td></tr>
@@ -91,6 +92,7 @@ curl -s -H "X-World: $W" -o mars.png "$API/chart.png?field=ash"</code></pre>
     </tbody>
   </table></div>
   <p>Tools: <code>low</code> <code>high</code> <code>jet</code> <code>heat</code> <code>cold</code> <code>wet</code> <code>dry</code> <code>volcano</code> <code>ice</code> <code>raise</code> <code>sink</code>.</p>
+  <p>On a mission, the header of every frame has a <code>mission</code> object with the state, the measured value, the moves so far and the hour. Until it is <code>won</code> or <code>lost</code>, only the tools and sizes in the catalogue work, each use is a move, and the dials are fixed. A step stops at the hour of the decision.</p>
 
   <h2>The frame format</h2>
   <p>A frame is the text <code>FWX1</code>, a 32-bit little-endian length, a JSON header of that length, and then the map layers listed in the header. Each layer has 64 rows from north to south with 128 values from 0° eastwards. A stored integer <code>q</code> stands for <code>a + b * q</code>.</p>
@@ -121,7 +123,7 @@ print("Highest temperature:", round(max(maps["f"]), 1))</code></pre>
     <thead><tr><th scope="col">Status</th><th scope="col">Meaning</th></tr></thead>
     <tbody>
       <tr><th scope="row">400</th><td>A parameter is missing or out of range. Nothing was changed</td></tr>
-      <tr><th scope="row">403</th><td>A <code>POST</code> without the <code>X-World</code> header</td></tr>
+      <tr><th scope="row">403</th><td>A <code>POST</code> without the <code>X-World</code> header, or something the rules of the mission do not allow</td></tr>
       <tr><th scope="row">409</th><td>The planet is still busy with your previous request</td></tr>
       <tr><th scope="row">410</th><td>The planet has expired. Start a new one</td></tr>
       <tr><th scope="row">429</th><td>Too many requests, or the budget is used up. Wait a few seconds</td></tr>

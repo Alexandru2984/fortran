@@ -20,6 +20,8 @@ without a build step.
   ensemble forecasts, energy spectrum and budget, wind-aware flight routes, and a shipping forecast.
 - **A daily challenge:** say where a storm will be in three days. Everybody gets the same one, and the ten best
   forecasts of the day make the board.
+- **Seven missions:** turn a typhoon away, bring rain to the Sahara or a tailwind to New York, in as few moves as
+  possible. The server applies the rules and measures the result.
 - **Shared moments:** a link to a planet exactly as it is now. Everybody who opens it gets a copy with the same future.
 - **Charts and films** drawn by the server, and an [open HTTP API](https://fortran.micutu.com/developers).
 
@@ -61,9 +63,10 @@ build/render jupiter vort 48 1200 jupiter.png     # draw a chart; .gif makes a f
 
 | Path | Content |
 | --- | --- |
-| `src/engine/` | Spectral transforms, dynamical core, planet physics, scenarios, analysis, charts, bulletin |
+| `src/engine/` | Spectral transforms, dynamical core, planet physics, scenarios, missions, analysis, charts, bulletin |
 | `src/server/` | POSIX bindings, HTTP parser, event loop, sessions and budgets, shared planets, API |
-| `src/tools/`, `tools/` | Scenario spin-up, chart renderer, generator of the coast and relief tables |
+| `src/tools/`, `tools/` | Scenario spin-up, mission starts, chart renderer, generator of the coast and relief tables |
+| `data/missions.bin` | Starting points of the missions |
 | `frontend/` | The site: pages, styles, ES modules, fonts, images |
 | `tests/` | Unit, dynamics, planet and HTTP suites, site checks |
 | `deploy/` | nginx virtual host and systemd unit |
@@ -78,10 +81,15 @@ is fair between visitors, and one thread for the public planet and the daily cha
 | `make test-units` | HTTP parser, parameters, PNG and GIF encoders, text buffer |
 | `make test-dynamics` | Transforms, Williamson cases 2 and 6 |
 | `make test-planet` | Climate, water and heat conservation, cyclones, extreme tool use, ensemble, flights |
+| `make test-missions` | Every mission is lost by doing nothing and won by a known solution |
 | `make test-http` | Every endpoint, sessions, malformed requests, slow and idle connections, budgets |
 | `make test-site` | Links, metadata, and nothing the content security policy forbids |
 
-CI runs them with gfortran 14, and runs the unit and HTTP suites again with the address and undefined
+The weather is chaotic, and the climates in `data/scenarios.bin` depend on the compiler that spun them up. A
+mission has to be the same puzzle everywhere, so its starting point is kept in the repository. After a change to
+the model or to a mission, remake the file with `make levels` and run `make test-missions`.
+
+CI runs all suites with gfortran 14, and runs the unit and HTTP suites again with the address and undefined
 behaviour sanitizers.
 
 Latency on a shared Xeon E5-2680 v4, one client on the loopback interface, gfortran 15.2, `-O3`:

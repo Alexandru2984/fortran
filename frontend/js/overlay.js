@@ -153,7 +153,11 @@ export class Annotations {
       this.beads(t.pts, t.colour || theme.accent, t.every || 4);
     }
     if (s.cities) this.cities(s.cities);
-    for (const m of s.marks || []) this.mark(m);
+    for (const m of s.marks || []) {
+      if (m.km) this.brush([m.lat, m.lon], { radius: m.km, planet: s.frame.meta.radius }, theme.accent);
+      if (m.box) this.box(m.box, theme.accent);
+      this.mark(m);
+    }
     if (s.pin) this.pin(s.pin);
     if (s.brush && s.hover) this.brush(s.hover, s.brush);
     if (!view.globe) this.border();
@@ -383,20 +387,33 @@ export class Annotations {
   }
 
   /** The area a brush will touch, as a circle on the sphere. */
-  brush([lat0, lon0], { radius, planet }) {
-    const { g, theme, view } = this;
+  brush([lat0, lon0], { radius, planet }, colour = this.theme.ink) {
     const d = radius / planet;
     const a = lat0 * RAD;
-    g.strokeStyle = theme.ink;
+    this.outline(Array.from({ length: 49 }, (_, k) => {
+      const t = (k / 48) * 2 * Math.PI;
+      const lat = Math.asin(Math.sin(a) * Math.cos(d) + Math.cos(a) * Math.sin(d) * Math.cos(t));
+      const lon = Math.atan2(Math.sin(t) * Math.sin(d) * Math.cos(a), Math.cos(d) - Math.sin(a) * Math.sin(lat));
+      return [lat / RAD, lon0 + lon / RAD];
+    }), colour);
+  }
+
+  /** The area between two parallels and two meridians. */
+  box([south, north, west, east], colour) {
+    const side = (a, b, f) => Array.from({ length: 13 }, (_, k) => f(a + ((b - a) * k) / 12));
+    this.outline([...side(west, east, (x) => [south, x]), ...side(south, north, (y) => [y, east]),
+      ...side(east, west, (x) => [north, x]), ...side(north, south, (y) => [y, west])], colour);
+  }
+
+  outline(points, colour) {
+    const { g, view } = this;
+    g.strokeStyle = colour;
     g.lineWidth = 1.4;
     g.setLineDash([4, 4]);
     g.beginPath();
     let old = null;
-    for (let k = 0; k <= 48; k += 1) {
-      const t = (k / 48) * 2 * Math.PI;
-      const lat = Math.asin(Math.sin(a) * Math.cos(d) + Math.cos(a) * Math.sin(d) * Math.cos(t));
-      const lon = Math.atan2(Math.sin(t) * Math.sin(d) * Math.cos(a), Math.cos(d) - Math.sin(a) * Math.sin(lat));
-      const [x, y, ok] = view.project(lat / RAD, wrap(lon0 + lon / RAD));
+    for (const [lat, lon] of points) {
+      const [x, y, ok] = view.project(lat, wrap(lon));
       if (ok && old && Math.abs(x - old) < view.w / 2) g.lineTo(x, y);
       else if (ok) g.moveTo(x, y);
       old = ok ? x : null;

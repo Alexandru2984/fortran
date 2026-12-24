@@ -1,4 +1,4 @@
-// The side panel: planet, place, analysis, bulletin. The daily challenge has its own file.
+// The side panel: planet, place, analysis, bulletin. The games have their own files.
 
 import { el, lineChart, bars } from './plots.js';
 import { zonalCharts, spectrumChart } from './climate.js';
@@ -8,7 +8,10 @@ const $ = (id) => document.getElementById(id);
 const COMPASS = ['N', 'NNE', 'NE', 'ENE', 'E', 'ESE', 'SE', 'SSE', 'S', 'SSW', 'SW', 'WSW', 'W', 'WNW', 'NW', 'NNW'];
 const num = (v, d = 0) => v.toLocaleString('en-GB', { minimumFractionDigits: d, maximumFractionDigits: d }).replace('-', '−');
 const deg = (lat, lon) => `${Math.abs(lat).toFixed(1)}° ${lat >= 0 ? 'N' : 'S'}, ${Math.abs(lon).toFixed(1)}° ${lon >= 0 ? 'E' : 'W'}`;
-export const hours = (h) => `${Math.floor(h)} h ${String(Math.round((h % 1) * 60) % 60).padStart(2, '0')} min`;
+export const hours = (h) => {
+  const m = Math.round(h * 60);
+  return `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, '0')} min`;
+};
 
 function km(a, b) {
   const r = Math.PI / 180;
@@ -96,10 +99,21 @@ export class Panels {
       $(`panel-${t.dataset.tab}`).hidden = !on;
     }
     if (was === 'challenge' && name !== 'challenge' && this.app.mode === 'challenge') this.onLeaveChallenge?.();
-    if (name === 'challenge') this.onChallenge?.();
+    if (name === 'challenge') this.onPlay();
     if (name === 'place') this.place(false);
     if (name === 'analysis') this.analysis();
     if (name === 'bulletin') this.bulletin();
+  }
+
+  /** One of the three pages of the Play tab: menu, daily, mission. */
+  game(name) {
+    for (const k of ['menu', 'daily', 'mission']) $(`game-${k}`).hidden = k !== name;
+  }
+
+  onPlay() {
+    if (this.app.mode === 'challenge') this.game('daily');
+    else if (this.app.mode === 'own' && this.app.recipe?.mission) this.game('mission');
+    else this.missions.menu().catch(this.failure);
   }
 
   async busy(button, job) {
@@ -122,6 +136,7 @@ export class Panels {
       ? 'Everybody sees this one. It has been running on the server since the last reset, one model hour every two seconds. Touch any tool or dial and you get a private copy.'
       : 'Only you can see and change this planet. It is deleted after 40 minutes without a visit.';
     if (this.app.tab === 'bulletin') this.bulletin();
+    if (this.app.tab === 'challenge') this.onPlay();
   }
 
   onFrame({ meta }) {
@@ -136,6 +151,9 @@ export class Panels {
     cell('s-wind', `${num(s.wind)} m/s`);
     cell('s-rain', `${num(s.rain, 1)} mm/day`);
     cell('s-ice', `${num(s.ice)}%`);
+    const fixed = Boolean(this.missions.rules());
+    $('dials-fixed').hidden = !fixed;
+    for (const k of Object.keys(DIALS)) $(`dial-${k}`).disabled = fixed;
     if (document.activeElement?.type !== 'range') {
       for (const [k, d] of Object.entries(DIALS)) {
         $(`dial-${k}`).value = d.to ? d.to(meta.dials[k]) : meta.dials[k];
