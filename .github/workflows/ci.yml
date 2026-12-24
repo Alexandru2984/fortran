@@ -28,10 +28,11 @@ jobs:
       - name: Install gfortran
         run: sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends gfortran-14
       - name: Build
-        run: make -j4 JOBS=4 all build/test_units build/test_dynamics build/test_planet
+        run: make -j4 JOBS=4 all build/test_units build/test_dynamics build/test_planet build/test_missions
       - run: make test-units
       - run: make test-dynamics
       - run: make test-planet
+      - run: make test-missions
       - run: make test-http
 
   sanitizers:
