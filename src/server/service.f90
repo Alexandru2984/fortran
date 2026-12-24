@@ -18,6 +18,7 @@ module service
   use frames
   use bulletin
   use postcards
+  use missions
   use posix, only: monotonic, wall_clock, random_token, rename_file
   implicit none
   private
@@ -34,6 +35,7 @@ module service
     logical :: busy = .false.
     real(dp) :: used = 0.0_dp
     type(world), allocatable :: w, twin
+    type(attempt) :: job                       !< the mission this planet is on, if any
   end type slot
   type(slot), public, target :: pool(MAX_WORLDS)
 
@@ -94,7 +96,12 @@ module service
   integer(i8) :: guessed(4096) = 0_i8          !< hashes of visitors already counted today, forgotten the next day
   integer :: n_guessed = 0
 
-  public :: service_init, budget_ok, budget_charge, world_open, world_take, world_release
+  type, public :: record
+    integer :: played = 0, won = 0, best = 0   !< finished attempts, successful ones, fewest moves
+  end type record
+  type(record) :: records(N_MISSIONS)
+
+  public :: service_init, mission_finished, mission_records, budget_ok, budget_charge, world_open, world_take, world_release
   public :: live_copy, live_advance, live_save, live_chart, live_frame, live_bulletin, live_ticks
   public :: daily_prepare, daily_due, daily_score, today, pool_count, copy_text
 
@@ -217,6 +224,7 @@ contains
     end if
     !$omp end critical (pool_lock)
     if (k == 0) return
+    pool(k)%job = attempt()
     if (allocated(pool(k)%twin)) deallocate (pool(k)%twin)
     if (.not. allocated(pool(k)%w)) allocate (pool(k)%w)
   end subroutine world_open
@@ -248,6 +256,28 @@ contains
     pool(k)%busy = .false.; pool(k)%used = monotonic()
     !$omp end critical (pool_lock)
   end subroutine world_release
+
+  ! ---------------------------------------------------------------- missions
+
+  subroutine mission_finished(a)
+    type(attempt), intent(in) :: a
+    !$omp critical (records_lock)
+    associate (r => records(a%mission))
+      r%played = r%played + 1
+      if (a%state == WON) then
+        r%won = r%won + 1
+        r%best = merge(a%moves, min(r%best, a%moves), r%won == 1)
+      end if
+    end associate
+    !$omp end critical (records_lock)
+  end subroutine mission_finished
+
+  function mission_records() result(r)
+    type(record) :: r(N_MISSIONS)
+    !$omp critical (records_lock)
+    r = records
+    !$omp end critical (records_lock)
+  end function mission_records
 
   ! ---------------------------------------------------------------- public planet
 
@@ -288,6 +318,7 @@ contains
     if (ios == 0) write (unit, iostat=ios) daily%date, daily%guesses, daily%histogram, daily%name, daily%n, &
       daily%top, daily%previous, n_guessed, guessed(:n_guessed)
     !$omp end critical (daily_lock)
+    if (ios == 0) write (unit, iostat=ios) N_MISSIONS, mission_records()
     close (unit, iostat=ios)
     if (ios == 0) then
       if (.not. rename_file(trim(state_dir) // '/live.tmp', trim(state_dir) // '/live.bin')) &
@@ -330,6 +361,9 @@ contains
             if (ios == 0 .and. n >= 0 .and. n <= size(guessed)) then
               read (unit, iostat=ios) guessed(:n)
               if (ios == 0) n_guessed = n
+              if (ios == 0) read (unit, iostat=ios) n
+              if (ios == 0 .and. n == N_MISSIONS) read (unit, iostat=ios) records
+              if (ios /= 0) records = record()
             end if
           end if
         end if

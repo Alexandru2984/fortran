@@ -13,6 +13,7 @@ program server
   use http
   use posix
   use service
+  use missions, only: missions_load
   use api
   use static
   implicit none
@@ -97,6 +98,8 @@ contains
     call planet_init_module()
     call library_load(trim(v), ok)
     if (.not. ok) call die('cannot read ' // trim(v) // '; run "make" to build it')
+    call missions_load('data/missions.bin', ok)
+    if (.not. ok) call die('cannot read data/missions.bin; it belongs to the source')
     call service_init(trim(dir))
     allocate (conn(MAX_CONN))
 

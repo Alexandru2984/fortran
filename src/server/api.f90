@@ -18,6 +18,7 @@ module api
   use service
   use names
   use postcards
+  use missions
   use static
   use posix, only: monotonic, wall_clock
   implicit none
@@ -92,6 +93,7 @@ contains
     case ('/api/chart.png');      if (allowed(get)) call chart_route()
     case ('/api/daily');          if (allowed(get)) call daily_route()
     case ('/api/card.png');       if (allowed(get)) call card_chart_route()
+    case ('/api/missions');       if (allowed(get)) call missions_route()
     case ('/api/share');          if (allowed(post)) call share_route()
     case ('/api/daily/frame');    if (allowed(get)) call daily_frame_route()
     case ('/api/daily/guess');    if (allowed(post)) call daily_guess_route()
@@ -191,6 +193,51 @@ contains
       p%cache = 'public, max-age=600'
     end subroutine catalogue_route
 
+    ! While a mission runs, only its tools work and every use counts. Afterwards the planet is free.
+    logical function on_mission(k)
+      integer, intent(in) :: k
+      on_mission = pool(k)%job%mission > 0 .and. pool(k)%job%state == RUNNING
+    end function on_mission
+
+    logical function move_allowed(k, tool, radius) result(ok)
+      integer, intent(in) :: k
+      character(*), intent(in) :: tool
+      real(dp), intent(in) :: radius
+      ok = .true.
+      if (.not. on_mission(k)) return
+      ok = mission_allows(pool(k)%job, pool(k)%w, tool, radius)
+      if (tool == 'balloon' .and. any(pool(k)%w%balloons%alive)) then
+        call fail(p, 403, 'mission', 'There is only one balloon, and it is in the air.')
+      else if (.not. ok) then
+        call fail(p, 403, 'mission', 'This tool or size is not part of the mission.')
+      else if (pool(k)%job%moves >= MISSIONS_LIST(pool(k)%job%mission)%moves) then
+        ok = .false.
+        call fail(p, 403, 'moves', 'No moves are left. Let the time run, or start over.')
+      end if
+    end function move_allowed
+
+    subroutine moved(k)
+      integer, intent(in) :: k
+      if (.not. on_mission(k)) return
+      pool(k)%job%moves = pool(k)%job%moves + 1
+      call mission_judge(pool(k)%job, pool(k)%w, .false.)
+      if (.not. on_mission(k)) call mission_finished(pool(k)%job)
+    end subroutine moved
+
+    subroutine missions_route()
+      type(record) :: got(N_MISSIONS)
+      integer :: k
+      got = mission_records()
+      call p%body%reset(2000)
+      call p%body%put('[')
+      do k = 1, N_MISSIONS
+        if (k > 1) call p%body%put(',')
+        call p%body%put('{'); call p%body%kv_str('key', trim(MISSIONS_LIST(k)%key)); call p%body%kv_int('played', got(k)%played)
+        call p%body%kv_int('won', got(k)%won); call p%body%kv_int('best', got(k)%best); call p%body%put('}')
+      end do
+      call p%body%put(']')
+    end subroutine missions_route
+
     subroutine frame_route()
       integer :: f, k
       if (.not. field_given(f)) return
@@ -208,9 +255,9 @@ contains
     subroutine private_frame(k, f)
       integer, intent(in) :: k, f
       if (allocated(pool(k)%twin)) then
-        call build_frame(pool(k)%w, f, p%body, pool(k)%twin)
+        call build_frame(pool(k)%w, f, p%body, twin=pool(k)%twin)
       else
-        call build_frame(pool(k)%w, f, p%body)
+        call build_frame(pool(k)%w, f, p%body, job=pool(k)%job)
       end if
       call binary()
     end subroutine private_frame
@@ -226,12 +273,17 @@ contains
     subroutine world_route()
       character(64) :: name
       character(32) :: token
-      integer :: s, k, seed
+      integer :: s, k, seed, goal
       logical :: ok
       type(world), allocatable :: w
       name = param(r, 'scenario'); ok = .true.
-      s = 0
-      if (name == 'card') then
+      s = 0; goal = 0
+      if (name == 'mission') then
+        goal = mission_index(trim(param(r, 'id')))
+        if (goal == 0) then
+          call bad('id'); return
+        end if
+      else if (name == 'card') then
         allocate (w)
         call card_load(param(r, 'id'), w, ok)
         if (.not. ok) then
@@ -254,7 +306,9 @@ contains
         call fail(p, 503, 'full', 'All private planets are in use. Try again in a minute.')
         return
       end if
-      if (allocated(w)) then
+      if (goal > 0) then
+        call mission_begin(goal, pool(k)%w, pool(k)%job)
+      else if (allocated(w)) then
         pool(k)%w = w
       else if (s == 0) then
         call live_copy(pool(k)%w)
@@ -330,6 +384,13 @@ contains
       do i = 1, n
         call planet_tick(pool(k)%w)
         if (allocated(pool(k)%twin)) call planet_tick(pool(k)%twin)
+        if (on_mission(k)) then
+          call mission_judge(pool(k)%job, pool(k)%w, .true.)
+          if (.not. on_mission(k)) then                       ! show the hour in which it was decided
+            call mission_finished(pool(k)%job)
+            exit
+          end if
+        end if
       end do
       call private_frame(k, f)
       call world_release(k)
@@ -351,7 +412,10 @@ contains
       tool = param(r, 'tool')
       k = mine()
       if (k <= 0) return
-      if (planet_brush(pool(k)%w, trim(tool), la, lo, radius, strength)) then
+      if (.not. move_allowed(k, trim(tool), radius)) then
+        continue                                              ! the answer is set
+      else if (planet_brush(pool(k)%w, trim(tool), la, lo, radius, strength)) then
+        call moved(k)
         call private_frame(k, f)
       else
         call bad('tool')
@@ -366,6 +430,11 @@ contains
       k = mine()
       if (k <= 0) return
       ok = .true.
+      if (on_mission(k)) then
+        call fail(p, 403, 'mission', 'The dials are fixed during a mission.')
+        call world_release(k)
+        return
+      end if
       d = pool(k)%w%d
       call param_num(r, 'rotation', d%rotation, 0.1_dp, 3.0_dp, ok)
       call param_num(r, 'sun', d%sun, 0.5_dp, 1.5_dp, ok)
@@ -419,7 +488,12 @@ contains
       if (.not. place(la, lo)) return
       k = mine()
       if (k <= 0) return
+      if (.not. move_allowed(k, 'balloon', 0.0_dp)) then
+        call world_release(k)
+        return
+      end if
       id = planet_release_balloon(pool(k)%w, la, lo)
+      call moved(k)
       call world_release(k)
       call p%body%reset(60)
       call p%body%put('{'); call p%body%kv_int('id', id); call p%body%put('}')
@@ -439,6 +513,11 @@ contains
         if (.not. place(la, lo)) return
         k = mine()
         if (k <= 0) return
+        if (on_mission(k)) then
+          call fail(p, 403, 'mission', 'There is no butterfly during a mission.')
+          call world_release(k)
+          return
+        end if
         if (.not. allocated(pool(k)%twin)) allocate (pool(k)%twin)
         pool(k)%twin = pool(k)%w
         ok = planet_brush(pool(k)%twin, 'jet', la, lo, 600.0_dp, 0.05_dp)

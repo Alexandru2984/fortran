@@ -307,6 +307,61 @@ def scenarios():
             check(ok, "scenario runs: " + k)
 
 
+def missions():
+    a, b = Visitor("198.51.104.1"), Visitor("198.51.104.2")
+    known = json.loads(a.get("/api/catalogue")[2])["missions"]
+    keys = [m["key"] for m in known]
+    check(len(keys) == len(set(keys)) == 7 and all(m["title"] and m["brief"] and 0 < m["par"] <= m["moves"] for m in known), "missions are listed")
+    records = lambda: {r["key"]: r for r in json.loads(a.get("/api/missions")[2])}
+    check(list(records()) == keys and records()["typhoon"]["played"] == 0, "mission records start empty")
+
+    def begin(v, key):
+        s, _, d = v.ask("POST", "/api/world", world="none", scenario="mission", id=key)
+        assert s == 200, d
+        v.world = json.loads(d)["world"]
+        return frame(v.get("/api/frame")[2])
+
+    def refused(v, path, why, **params):
+        s, _, d = v.post(path, **params)
+        return s == 403 and json.loads(d)["error"] == why
+
+    for bad in ("", "nonsense", "typhoon%20", "x" * 200):
+        check(a.ask("POST", "/api/world", world="none", scenario="mission", id=bad)[0] == 400, "unknown mission: " + bad[:20])
+    m, z = begin(a, "typhoon")
+    check(begin(b, "typhoon") == (m, z), "a mission starts the same for everybody")
+    check(m["mission"]["state"] == "running" and m["mission"]["moves"] == m["mission"]["hour"] == 0, "a mission starts at zero")
+    check(refused(a, "/api/world/brush", "mission", tool="volcano", lat=1, lon=1), "a tool that is not part of the mission")
+    check(refused(a, "/api/world/brush", "mission", tool="low", lat=1, lon=1, radius=1600), "a brush too large for the mission")
+    check(refused(a, "/api/world/balloon", "mission", lat=1, lon=1), "a balloon that is not part of the mission")
+    check(refused(a, "/api/world/dials", "mission", sun=1.2), "dials are fixed during a mission")
+    check(refused(a, "/api/world/butterfly", "mission", lat=1, lon=1), "no butterfly during a mission")
+    check(frame(a.get("/api/frame")[2]) == (m, z), "refused moves change nothing")
+    a.post("/api/world/step", n=6)
+    m = frame(a.post("/api/world/brush", tool="low", lat=29.5, lon=143.4, radius=1138, strength=1)[2])[0]["mission"]
+    check(m["moves"] == 1 and m["hour"] == 6, "a move is counted")
+    for _ in range(5):
+        m = frame(a.post("/api/world/step", n=24)[2])[0]["mission"]
+    check(m["state"] == "won" and m["hour"] == 120 and m["value"] < 40, f"the typhoon can be turned away ({m})")
+    check(a.post("/api/world/brush", tool="volcano", lat=1, lon=1)[0] == 200 and a.post("/api/world/dials", sun=1.2)[0] == 200, "the planet is free afterwards")
+    m = frame(a.get("/api/frame")[2])[0]["mission"]
+    check(m["state"] == "won" and m["moves"] == 1, "moves after the end do not count")
+    for _ in range(5):
+        m = frame(b.post("/api/world/step", n=24)[2])[0]["mission"]
+    check(m["state"] == "lost" and m["value"] > 40 and m["hour"] < 120, f"the typhoon hits when nobody acts ({m})")
+    check(records()["typhoon"] == {"key": "typhoon", "played": 2, "won": 1, "best": 1}, "mission records")
+
+    begin(a, "london")
+    for k in range(3):
+        check(a.post("/api/world/brush", tool="high", lat=-60, lon=100 + k, radius=500, strength=0.1)[0] == 200, "a move")
+    check(refused(a, "/api/world/brush", "moves", tool="high", lat=-60, lon=100, radius=500), "no moves are left")
+    begin(b, "balloon")
+    check(b.post("/api/world/balloon", lat=50, lon=90)[0] == 200 and refused(b, "/api/world/balloon", "mission", lat=50, lon=90), "one balloon only")
+    check(begin(a, "london")[0]["mission"]["moves"] == 0, "a mission can be started over")
+    a.new("mars", 1)
+    check("mission" not in frame(a.get("/api/frame")[2])[0], "other planets have no mission")
+    shared["missions"] = records()
+
+
 def forecast():
     v = Visitor("198.51.100.7")
     v.new()
@@ -483,6 +538,7 @@ def restart(p, state):
             break
         time.sleep(0.1)
     check(json.loads(d).get("top") == shared["top"], "the board survives a restart")
+    check({r["key"]: r for r in json.loads(v.get("/api/missions")[2])} == shared["missions"], "mission records survive a restart")
     g = json.loads(Visitor("198.51.103.3").post("/api/daily/guess", lat=10, lon=10)[2])
     check(g["counted"] == 0, "a restart does not give a second try")
     after = json.loads(Visitor("198.51.100.14").get("/api/health")[2])["live_tick"]
@@ -501,7 +557,7 @@ def main():
     with tempfile.TemporaryDirectory() as state:
         p = start(state)
         try:
-            groups = (exhaustion, reads, images, planets, scenarios, forecast, daily, sharing, protocol)
+            groups = (exhaustion, reads, images, planets, scenarios, missions, forecast, daily, sharing, protocol)
             with cf.ThreadPoolExecutor(4) as pool:
                 for g, job in [(g, pool.submit(g)) for g in groups]:
                     try:

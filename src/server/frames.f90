@@ -14,6 +14,7 @@ module frames
   use chart
   use textbuf
   use names
+  use missions
   implicit none
   private
 
@@ -186,17 +187,19 @@ contains
   end subroutine put_track
 
   !> The map: height, wind and one field to colour, plus the difference from the twin.
-  subroutine build_frame(w, field, o, twin)
+  subroutine build_frame(w, field, o, twin, job)
     type(world), intent(in) :: w
     integer, intent(in) :: field
     type(text), intent(inout) :: o
     type(world), intent(in), optional :: twin
+    type(attempt), intent(in), optional :: job
     type(text) :: m
     real(dp), allocatable :: g(:, :, :)
     real(dp) :: a(5), b(5)
     real(sp) :: lo, hi
     integer :: k, n
     logical, parameter :: WIDE(5) = [.true., .false., .false., .true., .true.]
+    character(7), parameter :: STATES(0:2) = [character(7) :: 'running', 'won', 'lost']
     character(4), parameter :: IDS(5) = [character(4) :: 'z', 'u', 'v', 'f', 'd']
 
     call m%reset(120000); call o%reset(200000)
@@ -209,6 +212,16 @@ contains
       n = 5
       g(:, :, 5) = w%z - twin%z
       call m%kv_num('twin_rms', sqrt(area_mean(g(:, :, 5)**2)), 2)
+    end if
+    if (present(job)) then
+      if (job%mission > 0) then
+        associate (d => MISSIONS_LIST(job%mission))
+          call m%key('mission'); call m%put('{'); call m%kv_str('key', trim(d%key))
+          call m%kv_str('state', trim(STATES(job%state))); call m%kv_num('value', job%value, 2)
+          call m%kv_num('first', job%first, 2)
+          call m%kv_int('moves', job%moves); call m%kv_int('hour', w%ticks - job%start); call m%put('}')
+        end associate
+      end if
     end if
     call m%kv_str('field', FIELDS(field)%key)
     call field_range(w, field, g(:, :, 4), lo, hi)
@@ -263,6 +276,21 @@ contains
       if (k > 1) call o%put(',')
       call o%put('{'); call o%kv_str('icao', STATIONS(k)%icao); call o%kv_str('name', STATIONS(k)%name)
       call o%kv_num('lat', STATIONS(k)%lat, 2); call o%kv_num('lon', STATIONS(k)%lon, 2); call o%put('}')
+    end do
+    call o%put(']'); call o%key('missions'); call o%put('[')
+    do k = 1, N_MISSIONS
+      associate (m => MISSIONS_LIST(k))
+        if (k > 1) call o%put(',')
+        call o%put('{'); call o%kv_str('key', trim(m%key)); call o%kv_str('title', trim(m%title))
+        call o%kv_str('brief', trim(m%brief)); call o%kv_str('tools', trim(adjustl(m%tools)))
+        call o%kv_int('keep', merge(1, 0, m%keep)); call o%kv_num('target', m%target, m%decimals)
+        call o%kv_str('unit', trim(m%unit)); call o%kv_int('decimals', m%decimals); call o%kv_int('days', m%days)
+        call o%kv_int('moves', m%moves); call o%kv_int('par', m%par); call o%kv_num('reach', m%reach, 0)
+        if (m%place /= '') then
+          call o%kv_str('place', trim(m%place)); call o%kv_num('lat', m%lat, 1); call o%kv_num('lon', m%lon, 1)
+        end if
+        call o%put('}')
+      end associate
     end do
     call o%put(']'); call o%key('names'); call o%put('[')
     call words(FIRST); call o%put(','); call words(SECOND); call o%put(']}')
