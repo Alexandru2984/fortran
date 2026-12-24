@@ -21,7 +21,7 @@ JOBS    ?= 6
 
 vpath %.f90 src/engine src/server
 
-.PHONY: all run test test-dynamics test-planet test-units test-http clean
+.PHONY: all run test test-dynamics test-planet test-units test-http test-site clean
 .SECONDARY:
 all: $(BUILD)/fortran_server $(BUILD)/render $(LIBRARY)
 
@@ -63,7 +63,7 @@ $(BUILD)/test_%: tests/test_%.f90 $(call obj,$(ENGINE) $(SERVER))
 run: all
 	FORTRAN_STATIC=frontend $(BUILD)/fortran_server
 
-test: test-units test-dynamics test-planet test-http
+test: test-units test-dynamics test-planet test-http test-site
 
 test-units test-dynamics: test-%: $(BUILD)/test_%
 	$<
@@ -73,6 +73,9 @@ test-planet: $(BUILD)/test_planet $(LIBRARY)
 
 test-http: all
 	python3 tests/test_http.py
+
+test-site:
+	python3 tests/test_site.py
 
 $(BUILD):
 	mkdir -p $@

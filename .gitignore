@@ -1,4 +1,5 @@
 build/
+build-*/
 data/scenarios.bin
 state/
 node_modules/

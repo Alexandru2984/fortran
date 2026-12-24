@@ -116,10 +116,12 @@ contains
       if (allocated(w)) deallocate (w)
     end do
     call move_alloc(last, w)
+    ! The mean over three runs still scatters by about 1 m/s, and another compiler means other
+    ! weather, so the limits sit several times that away from the usual 17 and 9 m/s.
     x = maxval(us(10:26))
     call check('northern westerly jet (m/s)', x > 12.0_dp .and. x < 60.0_dp, x)
     x = maxval(us(40:56))
-    call check('southern westerly jet (m/s)', x > 8.0_dp .and. x < 60.0_dp, x)
+    call check('southern westerly jet (m/s)', x > 5.0_dp .and. x < 60.0_dp, x)
     x = sum(us(31:34)) / 4
     call check('easterlies on the equator (m/s)', x < 0.0_dp, x)
     x = ts(32) - ts(3)

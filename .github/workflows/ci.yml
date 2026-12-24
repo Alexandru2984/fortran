@@ -1,25 +1,69 @@
-name: Fortran NWP Engine CI
+name: CI
 
 on:
   push:
-    branches: [ "main" ]
+    branches: [main]
   pull_request:
-    branches: [ "main" ]
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  FC: gfortran-14
+  DEBIAN_FRONTEND: noninteractive
 
 jobs:
-  build-and-test:
-    runs-on: ubuntu-latest
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
+      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
+        with:
+          persist-credentials: false
+      - name: Install gfortran
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends gfortran-14
+      - name: Build
+        run: make -j4 JOBS=4 all build/test_units build/test_dynamics build/test_planet
+      - run: make test-units
+      - run: make test-dynamics
+      - run: make test-planet
+      - run: make test-http
 
-      - name: Install GNU Fortran & GCC toolchain
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y gfortran gcc make curl python3
+  sanitizers:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    env:
+      SANITIZE: -O1 -g -march=x86-64-v3 -fsanitize=address,undefined -fno-sanitize-recover=undefined -fcheck=bounds,do,mem,pointer,recursion
+      ASAN_OPTIONS: detect_leaks=0
+    steps:
+      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
+        with:
+          persist-credentials: false
+      - name: Install gfortran
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends gfortran-14
+      - name: Prepare the scenarios with the fast build
+        run: make -j4 JOBS=4 data/scenarios.bin
+      - name: Build with sanitizers
+        run: make -j4 BUILD=build-asan FFLAGS="$SANITIZE" build-asan/fortran_server build-asan/test_units
+      - run: build-asan/test_units
+      - name: HTTP tests against the instrumented server
+        run: python3 tests/test_http.py
+        env:
+          SERVER: build-asan/fortran_server
+          FORTRAN_BUDGET: 5000
 
-      - name: Compile Fortran NWP Engine & Hardened Server
-        run: make clean && make
-
-      - name: Run Fortran Physics Unit Tests & Security/API Suite
-        run: make test
+  site:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
+        with:
+          persist-credentials: false
+      - run: python3 tests/test_site.py
+      - name: Check the syntax of the scripts
+        run: for f in frontend/js/*.js; do node --check --input-type=module < "$f"; done
