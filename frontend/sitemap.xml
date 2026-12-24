@@ -31,4 +31,14 @@
     <xhtml:link rel="alternate" hreflang="x-default" href="https://fortran.micutu.com/scenarios"/>
   </url>
   <url><loc>https://fortran.micutu.com/developers</loc><lastmod>2026-12-25</lastmod></url>
+  <url><loc>https://fortran.micutu.com/widget</loc><lastmod>2026-12-25</lastmod>
+    <xhtml:link rel="alternate" hreflang="en" href="https://fortran.micutu.com/widget"/>
+    <xhtml:link rel="alternate" hreflang="ro" href="https://fortran.micutu.com/ro/widget"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://fortran.micutu.com/widget"/>
+  </url>
+  <url><loc>https://fortran.micutu.com/ro/widget</loc><lastmod>2026-12-25</lastmod>
+    <xhtml:link rel="alternate" hreflang="en" href="https://fortran.micutu.com/widget"/>
+    <xhtml:link rel="alternate" hreflang="ro" href="https://fortran.micutu.com/ro/widget"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://fortran.micutu.com/widget"/>
+  </url>
 </urlset>

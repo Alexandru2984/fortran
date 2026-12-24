@@ -10,6 +10,9 @@ learn({
   '#hour': { one: '{0} oră', few: '{0} ore', other: '{0} de ore' },
   '#day': { one: '{0} zi', few: '{0} zile', other: '{0} de zile' },
 
+  // The live map for other sites
+  'Live map of a simulated planet, Fortran Weather': 'Hartă live a unei planete simulate, Fortran Weather',
+
   // Map, tools and time
   'Tap the map to drop a low. It starts in balance, so it lives on as weather.': 'Atinge harta ca să pui o depresiune. Pornește în echilibru, așa că trăiește mai departe ca vreme adevărată.',
   'Tap to build a high. Large ones block the westerlies for days.': 'Atinge harta ca să ridici un anticiclon. Cele mari blochează vânturile de vest zile întregi.',

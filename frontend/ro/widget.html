@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="ro">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Widget Fortran Weather: o planetă simulată pe site-ul tău</title>
+<meta name="description" content="Pune pe blog sau pe pagina clasei o hartă live a unei planete simulate. Alegi glob sau hartă plană, culorile și mărimea, apoi copiezi un rând de HTML. Gratuit, fără cont.">
+<link rel="canonical" href="https://fortran.micutu.com/ro/widget">
+<link rel="alternate" hreflang="en" href="https://fortran.micutu.com/widget">
+<link rel="alternate" hreflang="ro" href="https://fortran.micutu.com/ro/widget">
+<link rel="alternate" hreflang="x-default" href="https://fortran.micutu.com/widget">
+<meta name="theme-color" content="#f3f5f1">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/img/icon-180.png">
+<link rel="manifest" href="/ro/manifest.json">
+<link rel="preload" href="/fonts/archivo.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/fonts/archivo-ro.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/style.css?v=2">
+<script type="module" src="/js/ro.js"></script>
+<script type="module" src="/js/widget.js"></script>
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Fortran Weather">
+<meta property="og:locale" content="ro_RO">
+<meta property="og:locale:alternate" content="en_GB">
+<meta property="og:url" content="https://fortran.micutu.com/ro/widget">
+<meta property="og:title" content="Widget Fortran Weather: o planetă simulată pe site-ul tău">
+<meta property="og:description" content="Pune pe blog sau pe pagina clasei o hartă live a unei planete simulate. Alegi glob sau hartă plană, culorile și mărimea, apoi copiezi un rând de HTML. Gratuit, fără cont.">
+<meta property="og:image" content="https://fortran.micutu.com/api/chart.png?lang=ro">
+<meta name="twitter:card" content="summary_large_image">
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"WebPage","inLanguage":"ro","name":"Widget Fortran Weather: o planetă simulată pe site-ul tău","url":"https://fortran.micutu.com/ro/widget","image":"https://fortran.micutu.com/api/chart.png?lang=ro","author":{"@type":"Person","name":"Dragne Alexandru Mihai"}}
+</script>
+</head>
+<body class="page">
+<header class="top">
+  <a class="brand" href="/ro/">Fortran Weather</a>
+  <nav aria-label="Site">
+    <a href="/ro/cum-functioneaza">Cum funcționează</a>
+    <a href="/ro/scenarii">Scenarii</a>
+    <a class="extra" href="/developers">API</a>
+    <a class="extra" href="https://github.com/Alexandru2984/fortran">Cod sursă</a>
+    <a href="/widget" lang="en" hreflang="en" title="English">EN</a>
+  </nav>
+</header>
+<main class="prose">
+  <h1>Pune planeta pe site-ul tău</h1>
+  <p class="lead">O hartă live a planetei publice, pentru un blog, pagina clasei sau un ecran de pe perete. Alege cum arată, apoi copiază rândul de HTML. Este gratuit și nu ai nevoie de cont.</p>
+
+  <section class="maker" id="maker">
+    <div class="choices">
+      <label>Formă
+        <select id="shape"><option value="map">Hartă plană</option><option value="globe">Glob</option></select></label>
+      <label>Arată
+        <select id="field"></select></label>
+      <label>Centru
+        <select id="centre"><option value="">Toată planeta</option><option value="50 12 3.2">Europa</option><option value="42 -98 2.6">America de Nord</option><option value="-18 -60 2.4">America de Sud</option><option value="4 20 2.4">Africa</option><option value="38 95 2.2">Asia</option><option value="-25 140 2.8">Australia</option></select></label>
+      <label>Culori
+        <select id="colours"><option value="">După dispozitiv</option><option value="day">Zi</option><option value="night">Noapte</option></select></label>
+      <label>Mărime
+        <select id="size"><option value="480 320">Medie, 480 × 320</option><option value="320 240">Mică, 320 × 240</option><option value="720 440">Mare, 720 × 440</option><option value="100% 420">Cât pagina de lată, înaltă de 420</option></select></label>
+    </div>
+    <div class="preview" id="preview"></div>
+    <label for="code">HTML pentru pagina ta</label>
+    <textarea id="code" class="code" rows="4" readonly spellcheck="false"></textarea>
+    <p class="buttons"><button type="button" class="primary" id="copy">Copiază</button> <span id="copied" role="status"></span></p>
+  </section>
+
+  <h2>Ce face pe pagina ta</h2>
+  <ul>
+    <li>Cere vreme nouă la fiecare zece secunde, cam 55 KB de fiecare dată, și se oprește când nu se vede pe ecran sau când fila este în fundal.</li>
+    <li>Vizitatorii pot roti planeta și pot arăta spre un loc ca să-i citească valoarea. Planeta publică nu o poate schimba nimeni.</li>
+    <li>Numele din colț duce la acest site, unde fiecare primește o planetă a lui.</li>
+    <li>Vremea vine dintr-un model. Continentele sunt ale noastre, dar aceasta nu este o prognoză pentru Pământul adevărat.</li>
+    <li>În WordPress, lipește rândul într-un bloc de tip HTML personalizat. Dacă site-ul tău trimite o politică de securitate a conținutului (CSP), adaugă <code>https://fortran.micutu.com</code> la <code>frame-src</code>.</li>
+  </ul>
+
+  <h2>Unde merg numai imagini</h2>
+  <p>Un fișier README sau o postare pe forum poate arăta în schimb harta planetei publice, desenată tot de Fortran. Are 1200 pe 625 de pixeli, iar copia din browser poate fi veche de câteva ore.</p>
+  <pre><code>&lt;img src="https://fortran.micutu.com/api/chart.png?lang=ro" width="1200" height="625" alt="Vremea pe o planetă simulată, Fortran Weather" style="max-width:100%;height:auto"&gt;</code></pre>
+  <p>Markdown:</p>
+  <pre><code>![Vremea pe o planetă simulată, Fortran Weather](https://fortran.micutu.com/api/chart.png?lang=ro)</code></pre>
+  <p class="go"><a href="/ro/">Înapoi la planetă</a></p>
+</main>
+</body>
+</html>

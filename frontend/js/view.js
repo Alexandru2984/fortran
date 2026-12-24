@@ -104,8 +104,9 @@ export class View {
 /**
  * Pointer, wheel and keyboard handling. Calls tap(lat, lon), hover(lat, lon | null).
  * One finger drags, two fingers pinch, a short press without movement is a tap.
+ * Without `wheel` the page around the map keeps scrolling.
  */
-export function attachGestures(el, view, { tap, hover }) {
+export function attachGestures(el, view, { tap, hover, wheel = true }) {
   const active = new Map();
   let moved = 0;
   let pinch = 0;
@@ -153,7 +154,7 @@ export function attachGestures(el, view, { tap, hover }) {
   el.addEventListener('pointerup', end);
   el.addEventListener('pointercancel', end);
   el.addEventListener('pointerleave', () => hover(null));
-  el.addEventListener('wheel', (e) => {
+  if (wheel) el.addEventListener('wheel', (e) => {
     e.preventDefault();
     const p = at(e);
     view.zoomAt(Math.exp(-e.deltaY * (e.deltaMode === 1 ? 0.05 : 0.0016)), p[0], p[1]);

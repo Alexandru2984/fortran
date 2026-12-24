@@ -30,6 +30,7 @@ module api
     character(40) :: cache = 'no-store'
     character(40) :: etag = ''
     logical :: page = .false.             !< part of the web client, needs its own policy
+    logical :: framed = .false.           !< a page that other sites may show inside their own
     type(text) :: body
   end type response
 
@@ -57,7 +58,7 @@ contains
     logical :: get, post
     real(dp) :: t0
 
-    p%status = 200; p%ctype = 'application/json'; p%cache = 'no-store'; p%etag = ''; p%page = .false.
+    p%status = 200; p%ctype = 'application/json'; p%cache = 'no-store'; p%etag = ''; p%page = .false.; p%framed = .false.
     p%body%n = 0; p%body%overflow = .false.
     get = r%method == 'GET' .or. r%method == 'HEAD'
     post = r%method == 'POST'
@@ -821,6 +822,7 @@ contains
         p%status = 404; p%ctype = 'text/html; charset=utf-8'
       end if
       p%cache = 'no-cache'; p%page = .true.
+      p%framed = path == '/embed.html' .or. path == '/ro/embed.html'
     end if
     if (.not. ok) then
       p%page = .false.

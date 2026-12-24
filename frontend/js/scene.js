@@ -1,7 +1,7 @@
 // The map itself: one WebGL 2 shader that shades land, sea, a field and height contours,
 // interpolating between two model frames. Works for both projections.
 
-import { rampTexels } from './palette.js';
+import { rampTexels, colour, field } from './palette.js';
 
 const NLON = 128;
 const NLAT = 64;
@@ -286,4 +286,37 @@ export function sample(grid, lat, lon) {
   const a = grid[j * NLON + i] * (1 - fx) + grid[j * NLON + i2] * fx;
   const b = grid[(j + 1) * NLON + i] * (1 - fx) + grid[(j + 1) * NLON + i2] * fx;
   return a * (1 - fy) + b * fy;
+}
+
+/** Metres between contours, so that a map never has more than about twenty. */
+export function contourStep(z) {
+  let lo = Infinity;
+  let hi = -Infinity;
+  for (const v of z) { if (v < lo) lo = v; if (v > hi) hi = v; }
+  let step = 60;
+  while ((hi - lo) / step > 22) step *= 2;
+  return step;
+}
+
+/** The map without WebGL 2: colours only. */
+export function flat(c, view, frame, theme) {
+  const g = c.getContext('2d');
+  const w = Math.round(view.w / 3);
+  const h = Math.round(view.h / 3);
+  c.width = w; c.height = h;
+  const img = g.createImageData(w, h);
+  const f = field(frame.meta.field);
+  const [lo, hi] = frame.meta.range;
+  const scaled = (v) => f.lo + ((v - lo) * (f.hi - f.lo)) / (hi - lo);
+  for (let y = 0; y < h; y += 1) {
+    for (let x = 0; x < w; x += 1) {
+      const p = view.unproject(x * 3, y * 3);
+      const o = 4 * (y * w + x);
+      const c4 = p ? colour(frame.meta.field, scaled(sample(frame.layers.f, p[0], p[1]))) : [0, 0, 0, 0];
+      const base = p ? theme.seaRgb : theme.paperRgb;
+      for (let i = 0; i < 3; i += 1) img.data[o + i] = base[i] + (c4[i] - base[i]) * c4[3];
+      img.data[o + 3] = 255;
+    }
+  }
+  g.putImageData(img, 0, 0);
 }

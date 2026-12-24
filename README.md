@@ -25,6 +25,8 @@ without a build step.
   possible. The server applies the rules and measures the result.
 - **Shared moments:** a link to a planet exactly as it is now. Everybody who opens it gets a copy with the same future.
 - **Charts and films** drawn by the server, and an [open HTTP API](https://fortran.micutu.com/developers).
+- **A live map for other sites**, put together on [the widget page](https://fortran.micutu.com/widget) and pasted as one
+  line of HTML.
 - **English and Romanian**, down to the shipping forecast and the letters on the charts.
 
 ## The model
@@ -115,6 +117,8 @@ Latency on a shared Xeon E5-2680 v4, one client on the loopback interface, gfort
 
 `deploy/fortran-canary.service` runs the server as a throw-away user in a sandbox and keeps the public planet
 in `/var/lib/fortran-canary`. `deploy/nginx.conf` serves `frontend/` directly and proxies `/api/`.
+No page may be shown in a frame on another site except `/embed` and `/ro/embed`, the live map. Nothing can be changed
+from there.
 
 ```sh
 make && make test

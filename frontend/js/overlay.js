@@ -19,6 +19,22 @@ function fit(canvas, view, dpr) {
   return false;
 }
 
+/** Delta-encoded hundredths of a degree to plain lat, lon lists. */
+export function unpackCoast(coast) {
+  return [...coast.land, ...coast.lakes].map((enc) => {
+    const pts = new Float32Array(enc.length);
+    let x = 0;
+    let y = 0;
+    for (let i = 0; i < enc.length; i += 2) {
+      x += enc[i];
+      y += enc[i + 1];
+      pts[i] = y / 100;
+      pts[i + 1] = x / 100;
+    }
+    return pts;
+  });
+}
+
 export class Streaks {
   constructor(canvas) {
     this.canvas = canvas;
@@ -26,6 +42,7 @@ export class Streaks {
     this.parts = [];
     this.version = -1;
     this.enabled = true;
+    this.gain = 1;                         // more than 1 for small maps, where the same wind crosses fewer pixels
   }
 
   spawn(p, view) {
@@ -40,10 +57,11 @@ export class Streaks {
     p.age = 0;
   }
 
-  draw(view, wind, theme, dpr) {
+  /** `turning`: the view moves slowly on its own, so what is already drawn may fade out in its place. */
+  draw(view, wind, theme, dpr, turning = false) {
     const { g } = this;
     const px = Math.min(dpr, 1.5);
-    const reset = fit(this.canvas, view, px) || view.version !== this.version;
+    const reset = fit(this.canvas, view, px) || (view.version !== this.version && !turning);
     this.version = view.version;
     g.setTransform(px, 0, 0, px, 0, 0);
     if (reset || !this.enabled || !wind) g.clearRect(0, 0, view.w, view.h);
@@ -60,7 +78,7 @@ export class Streaks {
     g.fillStyle = 'rgba(0,0,0,0.93)';
     g.fillRect(0, 0, view.w, view.h);
     g.globalCompositeOperation = 'source-over';
-    this.step(view, wind, theme, 1);
+    this.step(view, wind, theme, this.gain);
   }
 
   /** One integration step for every particle; long streaks when nothing may move. */
@@ -114,7 +132,7 @@ export class Streaks {
       this.spawn(p, view);
       p.age = 99;
     }
-    for (let k = 0; k < 26; k += 1) this.step(view, wind, theme, 1);
+    for (let k = 0; k < 26; k += 1) this.step(view, wind, theme, this.gain);
   }
 }
 
@@ -125,7 +143,7 @@ export class Annotations {
   }
 
   /**
-   * s: { frame, step, cities, pin, brush, hover, routes, strands, tracks, marks, labels }
+   * s: { frame, step (none: no numbers on the contours), cities, pin, brush, hover, routes, strands, tracks, marks, labels }
    */
   draw(view, s, theme, dpr) {
     const { g } = this;
@@ -139,11 +157,12 @@ export class Annotations {
     if (s.coast) this.coast(s.coast);
     if (s.frame) {
       const { meta } = s.frame;
-      this.heights(s.frame, s.step);
+      if (s.step) this.heights(s.frame, s.step);
       if (s.strands) this.spaghetti(s.strands);              // needs the room of fronts and tracks
       else {
         for (const f of meta.fronts) this.front(f);
-        for (const st of meta.storms) if (st.name !== s.mute) this.storm(st);
+        this.named = [];
+        for (const st of [...meta.storms].sort((a, b) => b.wind - a.wind)) if (st.name !== s.mute) this.storm(st);
       }
       for (const c of meta.centres) this.centre(c);
       for (const b of meta.balloons) this.balloon(b);
@@ -315,8 +334,12 @@ export class Annotations {
     this.path(s.track, theme.accent, 1.5);
     this.g.globalAlpha = 1;
     const [x, y, ok] = view.project(s.lat, s.lon);
-    if (ok && s.name && this.inside(x, y)) {
-      this.text(`${s.name} ${Math.round(s.wind)} m/s`, x + 12, y - 13, 11.5, theme.accent, { weight: 650, align: 'left' });
+    const edge = x > view.w - 120;                                         // no room on the right
+    const start = edge ? x - 107 : x + 12;
+    const taken = this.named.some((p) => Math.abs(p[0] - start) < 95 && Math.abs(p[1] - y) < 13);      // the stronger storm keeps its name
+    if (ok && s.name && !taken && this.inside(x, y)) {
+      this.named.push([start, y]);
+      this.text(`${s.name} ${Math.round(s.wind)} m/s`, edge ? x - 12 : x + 12, y - 13, 11.5, theme.accent, { weight: 650, align: edge ? 'right' : 'left' });
     }
   }
 

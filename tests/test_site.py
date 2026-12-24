@@ -9,7 +9,9 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent / "frontend"
 SITE = "https://fortran.micutu.com"
 # The same page in English and in Romanian. The API description exists in English only.
-PAIRS = {"/": "/ro/", "/how-it-works": "/ro/cum-functioneaza", "/scenarios": "/ro/scenarii"}
+PAIRS = {"/": "/ro/", "/how-it-works": "/ro/cum-functioneaza", "/scenarios": "/ro/scenarii",
+         "/widget": "/ro/widget"}
+FRAMES = {"/embed": "/ro/embed"}          # the map inside pages of other sites, not a page of its own
 VOID = {"area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "source", "track", "wbr"}
 problems, count = [], 0
 
@@ -81,7 +83,9 @@ for name, page in pages.items():
     lang = "ro" if name.startswith("ro/") else "en"
     check(page.all("html", lang=lang) and page.all("meta", name="viewport"), f"{name}: lang and viewport")
     check(len(page.ids) == len(set(page.ids)), f"{name}: duplicate ids")
-    if not name.endswith("404"):
+    unlisted = name.endswith(("404", "embed"))
+    check(bool(page.all("meta", name="robots", content="noindex")) == unlisted, f"{name}: robots")
+    if not unlisted:
         want = SITE + address(name)
         check([a.get("href") for a in page.all("link", rel="canonical")] == [want], f"{name}: canonical")
         check(page.all("meta", property="og:url", content=want) and page.all("meta", property="og:image"), f"{name}: Open Graph")
@@ -106,8 +110,8 @@ for name, page in pages.items():
                 check(a[key] in page.ids, f"{name}: {key} points to missing #{a[key]}")
 
 urls = re.findall(r"<loc>(.*?)</loc>", (ROOT / "sitemap.xml").read_text())
-check(sorted(urls) == sorted(SITE + address(n) for n in pages if not n.endswith("404")), "sitemap lists every page")
-for en, ro in PAIRS.items():
+check(sorted(urls) == sorted(SITE + address(n) for n in pages if not n.endswith(("404", "embed"))), "sitemap lists every page")
+for en, ro in (PAIRS | FRAMES).items():
     a, b = pages[en[1:] or "index"], pages[ro[1:] + "index" if ro.endswith("/") else ro[1:]]
     # Same elements in the same order with the same ids: whatever is added to one page is missed in the other.
     # Links may differ in number (h2, p and li may not), scripts too: only Romanian pages load the table.
@@ -148,7 +152,7 @@ for key, value in entries.items():
     if not key.startswith("#"):
         check(sorted(re.findall(r"\{\d\}", key)) == sorted(re.findall(r"\{\d\}", value)), f"ro.js: placeholders of {key!r}")
     check(not re.search("[şţŞŢ]", value), f"ro.js: cedilla instead of comma below in {key!r}")
-for script in ("index", "cum-functioneaza"):
+for script in ("index", "cum-functioneaza", "widget", "embed"):
     sources = [a["src"] for a in pages[f"ro/{script}"].all("script") if "src" in a]
     check(sources[0] == "/js/ro.js", f"ro/{script}: the table loads first")
 
@@ -158,6 +162,13 @@ for source in (ROOT.parent / "src").glob("*/*.f90"):
     for name, result in re.findall(r"^ *(?:pure |elemental |recursive )*function (\w+)\([^)]*\) result\((\w+)\)", code, re.M):
         body = re.search(rf"function {name}\(.*?end function {name}\b", code, re.S).group(0)
         check(not re.search(rf"character\(:\)[^\n]*:: [^\n]*\b{result}\b", body), f"{source.name}: {name}() returns text of deferred length")
+
+# nginx lets other sites show the map of the widget and nothing else.
+conf = (ROOT.parent / "deploy" / "nginx.conf").read_text()
+rules = re.findall(r"^map \$uri \$fortran_\w+ \{\n    default (.+);\n    ~(\S+) \"\";\n\}", conf, re.M)
+check([d for d, _ in rules] == ["DENY", "\"; frame-ancestors 'none'\""], "nginx.conf: pages are not shown in frames by default")
+for _, exempt in rules:
+    check({n for n in pages if re.search(exempt, f"/{n}.html")} == {"embed", "ro/embed"}, f"nginx.conf: {exempt} is for the widget only")
 
 for p in problems:
     print("FAILED:", p)

@@ -11,7 +11,8 @@ export class ApiError extends Error {
   }
 }
 
-let token = sessionStorage.getItem('world') || '';
+let token = '';
+try { token = sessionStorage.getItem('world') || ''; } catch { /* a frame on another site may have no storage */ }
 export const hasWorld = () => token !== '';
 export function setWorld(t) {
   token = t;

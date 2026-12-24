@@ -276,3 +276,24 @@ code, pre { font: 400 .84em/1.55 "B612 Mono", monospace; }
   .api th, .api td { display: block; border: 0; padding: 1px 0; } .api tbody th { font-size: 14px; } .api td:empty { display: none; }
   .api:not(.codes) td:nth-child(2) { color: var(--soft); }
 }
+
+/* ---------- the map for other sites, and the page that hands it out ---------- */
+.embed { height: 100dvh; display: grid; grid-template-rows: minmax(0, 1fr) auto; overflow: hidden; }
+.embed .stage { cursor: grab; touch-action: pan-y pinch-zoom; } .embed .stage:active { cursor: grabbing; }
+.embed .title-block { left: 0; top: 0; border-width: 0 1px 1px 0; padding: 5px 10px 6px; }
+.embed h1 { font: 400 12.5px/1.3 Archivo, sans-serif; } .embed .day { font-size: 16px; }
+.embed .notice { inset: auto 0 34px; max-width: none; padding: 7px 10px; font-size: 13px; }
+.embed noscript img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; background: var(--paper); }
+.foot { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 4px 16px; padding: 6px 10px; border-top: 1px solid var(--ink); font-size: 13px; line-height: 1.3; background: var(--paper); }
+#what { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-variant-numeric: tabular-nums; }
+.scale { display: flex; align-items: center; gap: 6px; font-size: 12px; } .scale canvas { border: 1px solid var(--ink); }
+.foot .brand { font-size: 14.5px; } .foot .brand:hover { text-decoration: underline; text-decoration-thickness: 2px; }
+@media (max-width: 459px) { .scale { display: none; } .foot { grid-template-columns: minmax(0, 1fr) auto; } }
+@media (max-height: 170px) { .embed .title-block { display: none; } }
+.prose > .maker { grid-column: 1 / -1; display: grid; gap: 12px; grid-template-columns: minmax(0, 1fr); font-size: 15px; line-height: 1.45; margin-top: 10px; }
+.choices { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px 14px; }
+.choices label { font-size: 13px; color: var(--soft); } .choices select { color: var(--ink); font-size: 15px; }
+.preview { background: var(--fill); padding: clamp(0px, 2vw, 22px); display: grid; justify-items: center; }
+.preview iframe { border: 0; max-width: 100%; }
+.code { width: 100%; resize: vertical; background: var(--paper); color: var(--ink); border: 1px solid var(--ink); border-radius: 0; padding: 10px 12px; font: 400 13px/1.55 "B612 Mono", monospace; }
+.maker .buttons { align-items: center; }

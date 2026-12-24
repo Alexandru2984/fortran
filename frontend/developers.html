@@ -42,6 +42,7 @@
   <h2>Start here</h2>
   <p>A chart of the public planet as it is now:</p>
   <pre><code>curl -o now.png "https://fortran.micutu.com/api/chart.png?field=wind"</code></pre>
+  <p>For a live map on a web page you need no code of your own. <a href="/widget">Copy a line of HTML</a> instead.</p>
   <p>Your own Mars, with a new dust storm, two days later:</p>
   <pre><code>API=https://fortran.micutu.com/api
 W=$(curl -s -H "X-World: none" -d scenario=mars $API/world | jq -r .world)

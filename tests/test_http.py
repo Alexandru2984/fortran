@@ -490,6 +490,9 @@ def languages():
     for path, words in (("/ro/", "Planeta publică"), ("/ro/scenarii", "Zece planete"), ("/ro/cum-functioneaza", "Cum se face vremea")):
         s, h, b = v.get(path)
         check(s == 200 and words in b.decode(), "page " + path)
+    for path in ("/", "/ro/", "/widget", "/ro/widget", "/nope", "/ro/p/0", "/embed", "/ro/embed", "/embed.html", "/embed/", "/js/embed.js"):
+        policy, open_to_all = v.get(path)[1]["content-security-policy"], path in ("/embed", "/ro/embed", "/embed.html")
+        check(("frame-ancestors 'none'" in policy) != open_to_all, f"{path}: only the live map may be framed by other sites")
     check([v.get(p)[0] for p in ("/ro/nope", "/nope")] == [404, 404] and "marginea hărții" in v.get("/ro/nope")[2].decode(), "wrong address")
 
 

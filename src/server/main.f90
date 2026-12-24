@@ -367,8 +367,8 @@ contains
       call h%put('X-Content-Type-Options: nosniff' // NL)
       if (p%page) then
         call h%put("Content-Security-Policy: default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' blob:; " &
-                   // "font-src 'self'; connect-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'; " &
-                   // "frame-ancestors 'none'" // NL)
+                   // "font-src 'self'; connect-src 'self'; manifest-src 'self'; frame-src 'self'; base-uri 'none'; " &
+                   // "form-action 'none'" // trim(merge("                        ", "; frame-ancestors 'none'", p%framed)) // NL)
         call h%put('Referrer-Policy: strict-origin-when-cross-origin' // NL)
       else
         call h%put("Content-Security-Policy: default-src 'none'; frame-ancestors 'none'" // NL)

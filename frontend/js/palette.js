@@ -55,6 +55,19 @@ export function rampTexels(key) {
   return out;
 }
 
+/** The colour scale as it looks on the sea. */
+export function drawRamp(c, key, theme) {
+  const f = RAMPS[key];
+  const g = c.getContext('2d');
+  const sea = theme.seaRgb;
+  for (let x = 0; x < c.width; x += 1) {
+    const [r, gr, b, a] = colour(key, f.lo + ((f.hi - f.lo) * x) / (c.width - 1));
+    const k = theme.night ? 0.62 : 1;
+    g.fillStyle = `rgb(${[r, gr, b].map((v, i) => Math.round(sea[i] + (v * k - sea[i]) * a)).join()})`;
+    g.fillRect(x, 0, 1, c.height);
+  }
+}
+
 /** Map colours from CSS custom properties, as [r, g, b] in 0..255 and as strings. */
 export function theme() {
   const css = getComputedStyle(document.documentElement);

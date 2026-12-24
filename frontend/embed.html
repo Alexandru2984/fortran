@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Live map of a simulated planet, Fortran Weather</title>
+<meta name="description" content="The public planet of Fortran Weather as a small live map for other sites.">
+<meta name="robots" content="noindex">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="preload" href="/fonts/archivo.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/style.css?v=2">
+<script type="module" src="/js/embed.js"></script>
+</head>
+<body class="embed">
+<div class="stage" id="stage" tabindex="0" role="application" aria-label="Map. Arrow keys move it, and the line below names what the colours show.">
+  <canvas id="map"></canvas>
+  <canvas id="streaks" aria-hidden="true"></canvas>
+  <canvas id="notes" aria-hidden="true"></canvas>
+</div>
+<div class="title-block">
+  <h1>Simulated planet, live</h1>
+  <p id="day" class="day">Connecting</p>
+</div>
+<p class="notice" id="notice" role="status" aria-live="polite" hidden></p>
+<footer class="foot">
+  <p id="what">&nbsp;</p>
+  <p class="scale"><span id="low"></span> <canvas id="ramp" width="90" height="10" aria-hidden="true"></canvas> <span id="high"></span> <span id="unit"></span></p>
+  <a class="brand" id="home" href="/" target="_blank" rel="noopener">Fortran Weather</a>
+</footer>
+<noscript><p class="notice">The live map needs JavaScript. This is the chart of the public planet.</p><img src="/api/chart.png" alt="Weather on a simulated planet, Fortran Weather" width="1200" height="625"></noscript>
+</body>
+</html>

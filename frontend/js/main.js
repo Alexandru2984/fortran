@@ -3,9 +3,9 @@
 import { tr, num, base, spoken, northSouth, eastWest } from './lang.js';
 import * as net from './net.js';
 import { View, attachGestures, wrap } from './view.js';
-import { Scene, pack, sample } from './scene.js';
-import { Streaks, Annotations } from './overlay.js';
-import { FIELD_ORDER, field as fieldInfo, theme as readTheme, colour } from './palette.js';
+import { Scene, pack, sample, contourStep, flat } from './scene.js';
+import { Streaks, Annotations, unpackCoast } from './overlay.js';
+import { FIELD_ORDER, field as fieldInfo, theme as readTheme, drawRamp } from './palette.js';
 import { el } from './plots.js';
 import { Panels, CLIMATE } from './panels.js';
 import { Challenge } from './challenge.js';
@@ -85,15 +85,6 @@ export function enqueue(job) {
 
 // ------------------------------------------------------------------ frames
 
-function contourStep(z) {
-  let lo = Infinity;
-  let hi = -Infinity;
-  for (const v of z) { if (v < lo) lo = v; if (v > hi) hi = v; }
-  let step = 60;
-  while ((hi - lo) / step > 22) step *= 2;
-  return step;
-}
-
 /** Show a frame, fading from the previous one over `ms`. */
 export function present(frame, ms = 0) {
   const layer = app.difference && frame.layers.d ? 'd' : 'f';
@@ -108,7 +99,7 @@ export function present(frame, ms = 0) {
   started = performance.now();
   duration = ms;
   dirty = true;
-  if (!scene) flat(frame);
+  if (!scene) flat($('map'), view, frame, theme);
   missions.onFrame(frame);
   adapt(frame.meta.surface);
   clock();
@@ -164,15 +155,7 @@ function legend() {
   if (legend.key === stamp) return;
   legend.key = stamp;
   const f = fieldInfo(key);
-  const c = $('ramp');
-  const g = c.getContext('2d');
-  const sea = theme.seaRgb;
-  for (let x = 0; x < c.width; x += 1) {
-    const [r, gr, b, a] = colour(key, f.lo + ((f.hi - f.lo) * x) / (c.width - 1));
-    const k = theme.night ? 0.62 : 1;
-    g.fillStyle = `rgb(${[r, gr, b].map((v, i) => Math.round(sea[i] + (v * k - sea[i]) * a)).join()})`;
-    g.fillRect(x, 0, 1, c.height);
-  }
+  drawRamp($('ramp'), key, theme);
   $('ramp-name').textContent = `${f.name}, ${f.unit}`;
   $('ramp-ticks').replaceChildren(...Array.from({ length: f.ticks + 1 }, (_, i) => {
     const v = lo + ((hi - lo) * i) / f.ticks;
@@ -376,45 +359,6 @@ async function tap(lat, lon) {
 
 // ------------------------------------------------------------------ drawing
 
-/** Delta-encoded hundredths of a degree to plain lat, lon lists. */
-function unpackCoast(coast) {
-  return [...coast.land, ...coast.lakes].map((enc) => {
-    const pts = new Float32Array(enc.length);
-    let x = 0;
-    let y = 0;
-    for (let i = 0; i < enc.length; i += 2) {
-      x += enc[i];
-      y += enc[i + 1];
-      pts[i] = y / 100;
-      pts[i + 1] = x / 100;
-    }
-    return pts;
-  });
-}
-
-function flat(frame) {                                 // without WebGL 2: colours only
-  const c = $('map');
-  const g = c.getContext('2d');
-  const w = Math.round(view.w / 3);
-  const h = Math.round(view.h / 3);
-  c.width = w; c.height = h;
-  const img = g.createImageData(w, h);
-  const f = fieldInfo(frame.meta.field);
-  const [lo, hi] = frame.meta.range;
-  const scaled = (v) => f.lo + ((v - lo) * (f.hi - f.lo)) / (hi - lo);
-  for (let y = 0; y < h; y += 1) {
-    for (let x = 0; x < w; x += 1) {
-      const p = view.unproject(x * 3, y * 3);
-      const o = 4 * (y * w + x);
-      const c4 = p ? colour(frame.meta.field, scaled(sample(frame.layers.f, p[0], p[1]))) : [0, 0, 0, 0];
-      const base = p ? theme.seaRgb : theme.paperRgb;
-      for (let i = 0; i < 3; i += 1) img.data[o + i] = base[i] + (c4[i] - base[i]) * c4[3];
-      img.data[o + 3] = 255;
-    }
-  }
-  g.putImageData(img, 0, 0);
-}
-
 let drawn = -1;
 function draw(now) {
   requestAnimationFrame(draw);
@@ -423,7 +367,7 @@ function draw(now) {
   const t = duration ? Math.min(1, (now - started) / duration) : 1;
   const moved = view.version !== drawn;
   if (scene && (t < 1 || moved || dirty || draw.t < 1)) scene.draw(view, t, theme, dpr);
-  if (!scene && moved) flat(app.frame);
+  if (!scene && moved) flat($('map'), view, app.frame, theme);
   draw.t = t;
   streaks.draw(view, app.wind, theme, dpr);
   if (moved || dirty) {

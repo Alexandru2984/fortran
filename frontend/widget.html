@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Fortran Weather widget: a simulated planet for your website</title>
+<meta name="description" content="Put a live map of a simulated planet on your blog or class page. Choose a globe or a flat map, the colours and the size, then copy one line of HTML. Free, no account.">
+<link rel="canonical" href="https://fortran.micutu.com/widget">
+<link rel="alternate" hreflang="en" href="https://fortran.micutu.com/widget">
+<link rel="alternate" hreflang="ro" href="https://fortran.micutu.com/ro/widget">
+<link rel="alternate" hreflang="x-default" href="https://fortran.micutu.com/widget">
+<meta name="theme-color" content="#f3f5f1">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/img/icon-180.png">
+<link rel="manifest" href="/manifest.json">
+<link rel="preload" href="/fonts/archivo.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/style.css?v=2">
+<script type="module" src="/js/widget.js"></script>
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Fortran Weather">
+<meta property="og:locale" content="en_GB">
+<meta property="og:locale:alternate" content="ro_RO">
+<meta property="og:url" content="https://fortran.micutu.com/widget">
+<meta property="og:title" content="Fortran Weather widget: a simulated planet for your website">
+<meta property="og:description" content="Put a live map of a simulated planet on your blog or class page. Choose a globe or a flat map, the colours and the size, then copy one line of HTML. Free, no account.">
+<meta property="og:image" content="https://fortran.micutu.com/api/chart.png">
+<meta name="twitter:card" content="summary_large_image">
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"WebPage","inLanguage":"en","name":"Fortran Weather widget: a simulated planet for your website","url":"https://fortran.micutu.com/widget","image":"https://fortran.micutu.com/api/chart.png","author":{"@type":"Person","name":"Dragne Alexandru Mihai"}}
+</script>
+</head>
+<body class="page">
+<header class="top">
+  <a class="brand" href="/">Fortran Weather</a>
+  <nav aria-label="Site">
+    <a href="/how-it-works">How it works</a>
+    <a href="/scenarios">Scenarios</a>
+    <a class="extra" href="/developers">API</a>
+    <a class="extra" href="https://github.com/Alexandru2984/fortran">Source</a>
+    <a href="/ro/widget" lang="ro" hreflang="ro" title="Română">RO</a>
+  </nav>
+</header>
+<main class="prose">
+  <h1>Put the planet on your site</h1>
+  <p class="lead">A live map of the public planet for a blog, a class page or a screen on the wall. Choose how it looks, then copy the line of HTML. It is free and needs no account.</p>
+
+  <section class="maker" id="maker">
+    <div class="choices">
+      <label>Shape
+        <select id="shape"><option value="map">Flat map</option><option value="globe">Globe</option></select></label>
+      <label>Shows
+        <select id="field"></select></label>
+      <label>Centre
+        <select id="centre"><option value="">Whole planet</option><option value="50 12 3.2">Europe</option><option value="42 -98 2.6">North America</option><option value="-18 -60 2.4">South America</option><option value="4 20 2.4">Africa</option><option value="38 95 2.2">Asia</option><option value="-25 140 2.8">Australia</option></select></label>
+      <label>Colours
+        <select id="colours"><option value="">Follow the device</option><option value="day">Day</option><option value="night">Night</option></select></label>
+      <label>Size
+        <select id="size"><option value="480 320">Medium, 480 × 320</option><option value="320 240">Small, 320 × 240</option><option value="720 440">Large, 720 × 440</option><option value="100% 420">As wide as the page, 420 high</option></select></label>
+    </div>
+    <div class="preview" id="preview"></div>
+    <label for="code">HTML for your page</label>
+    <textarea id="code" class="code" rows="4" readonly spellcheck="false"></textarea>
+    <p class="buttons"><button type="button" class="primary" id="copy">Copy</button> <span id="copied" role="status"></span></p>
+  </section>
+
+  <h2>What it does on your page</h2>
+  <ul>
+    <li>It asks for new weather every ten seconds, about 55 KB each time, and stops while it is scrolled out of view or in a background tab.</li>
+    <li>Visitors can turn the planet and point at a place to read its value. Nobody can change the public planet.</li>
+    <li>The name in the corner leads to this site, where they get a planet of their own.</li>
+    <li>The weather comes from a model. The continents are ours, but this is not a forecast for the real Earth.</li>
+    <li>In WordPress, paste the line into a Custom HTML block. If your site sends a content security policy, add <code>https://fortran.micutu.com</code> to <code>frame-src</code>.</li>
+  </ul>
+
+  <h2>Where only pictures are allowed</h2>
+  <p>A README file or a forum post can show the chart of the public planet instead, also drawn by Fortran. It is 1200 by 625 pixels, and the copy a browser shows can be a few hours old.</p>
+  <pre><code>&lt;img src="https://fortran.micutu.com/api/chart.png" width="1200" height="625" alt="Weather on a simulated planet, Fortran Weather" style="max-width:100%;height:auto"&gt;</code></pre>
+  <p>Markdown:</p>
+  <pre><code>![Weather on a simulated planet, Fortran Weather](https://fortran.micutu.com/api/chart.png)</code></pre>
+  <p class="go"><a href="/">Back to the planet</a></p>
+</main>
+</body>
+</html>
