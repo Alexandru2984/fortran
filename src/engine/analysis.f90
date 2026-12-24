@@ -22,23 +22,35 @@ module analysis
 
   type, public :: station
     character(4) :: icao
-    character(16) :: name
+    character(18) :: name(N_LANGS)
     real(dp) :: lat, lon
   end type station
 
   type(station), parameter, public :: STATIONS(24) = [ &
-    station('LROP', 'Bucharest', 44.57_dp, 26.10_dp),   station('EGLL', 'London', 51.47_dp, -0.46_dp), &
-    station('KJFK', 'New York', 40.64_dp, -73.78_dp),   station('KLAX', 'Los Angeles', 33.94_dp, -118.41_dp), &
-    station('RJTT', 'Tokyo', 35.55_dp, 139.78_dp),      station('YSSY', 'Sydney', -33.95_dp, 151.18_dp), &
-    station('SBGR', 'Sao Paulo', -23.43_dp, -46.47_dp), station('FACT', 'Cape Town', -33.97_dp, 18.60_dp), &
-    station('WSSS', 'Singapore', 1.36_dp, 103.99_dp),   station('OMDB', 'Dubai', 25.25_dp, 55.36_dp), &
-    station('VIDP', 'Delhi', 28.57_dp, 77.10_dp),       station('ZBAA', 'Beijing', 40.08_dp, 116.58_dp), &
-    station('UUEE', 'Moscow', 55.97_dp, 37.41_dp),      station('BIKF', 'Reykjavik', 63.99_dp, -22.62_dp), &
-    station('PANC', 'Anchorage', 61.17_dp, -150.00_dp), station('SCEL', 'Santiago', -33.39_dp, -70.79_dp), &
-    station('HKJK', 'Nairobi', -1.32_dp, 36.93_dp),     station('LFPG', 'Paris', 49.01_dp, 2.55_dp), &
-    station('PHNL', 'Honolulu', 21.32_dp, -157.92_dp),  station('NZAA', 'Auckland', -37.01_dp, 174.79_dp), &
-    station('KORD', 'Chicago', 41.98_dp, -87.90_dp),    station('MMMX', 'Mexico City', 19.44_dp, -99.07_dp), &
-    station('UOOO', 'Norilsk', 69.31_dp, 87.33_dp),     station('NZSP', 'South Pole', -89.99_dp, 0.00_dp) ]
+    station('LROP', [character(18) :: 'Bucharest', 'București'], 44.57_dp, 26.10_dp), &
+    station('EGLL', [character(18) :: 'London', 'Londra'], 51.47_dp, -0.46_dp), &
+    station('KJFK', [character(18) :: 'New York', 'New York'], 40.64_dp, -73.78_dp), &
+    station('KLAX', [character(18) :: 'Los Angeles', 'Los Angeles'], 33.94_dp, -118.41_dp), &
+    station('RJTT', [character(18) :: 'Tokyo', 'Tokio'], 35.55_dp, 139.78_dp), &
+    station('YSSY', [character(18) :: 'Sydney', 'Sydney'], -33.95_dp, 151.18_dp), &
+    station('SBGR', [character(18) :: 'Sao Paulo', 'Sao Paulo'], -23.43_dp, -46.47_dp), &
+    station('FACT', [character(18) :: 'Cape Town', 'Cape Town'], -33.97_dp, 18.60_dp), &
+    station('WSSS', [character(18) :: 'Singapore', 'Singapore'], 1.36_dp, 103.99_dp), &
+    station('OMDB', [character(18) :: 'Dubai', 'Dubai'], 25.25_dp, 55.36_dp), &
+    station('VIDP', [character(18) :: 'Delhi', 'Delhi'], 28.57_dp, 77.10_dp), &
+    station('ZBAA', [character(18) :: 'Beijing', 'Beijing'], 40.08_dp, 116.58_dp), &
+    station('UUEE', [character(18) :: 'Moscow', 'Moscova'], 55.97_dp, 37.41_dp), &
+    station('BIKF', [character(18) :: 'Reykjavik', 'Reykjavik'], 63.99_dp, -22.62_dp), &
+    station('PANC', [character(18) :: 'Anchorage', 'Anchorage'], 61.17_dp, -150.00_dp), &
+    station('SCEL', [character(18) :: 'Santiago', 'Santiago'], -33.39_dp, -70.79_dp), &
+    station('HKJK', [character(18) :: 'Nairobi', 'Nairobi'], -1.32_dp, 36.93_dp), &
+    station('LFPG', [character(18) :: 'Paris', 'Paris'], 49.01_dp, 2.55_dp), &
+    station('PHNL', [character(18) :: 'Honolulu', 'Honolulu'], 21.32_dp, -157.92_dp), &
+    station('NZAA', [character(18) :: 'Auckland', 'Auckland'], -37.01_dp, 174.79_dp), &
+    station('KORD', [character(18) :: 'Chicago', 'Chicago'], 41.98_dp, -87.90_dp), &
+    station('MMMX', [character(18) :: 'Mexico City', 'Ciudad de México'], 19.44_dp, -99.07_dp), &
+    station('UOOO', [character(18) :: 'Norilsk', 'Norilsk'], 69.31_dp, 87.33_dp), &
+    station('NZSP', [character(18) :: 'South Pole', 'Polul Sud'], -89.99_dp, 0.00_dp) ]
 
   integer, parameter, public :: FL_STAGES = 28, FL_SIDE = 14
   type, public :: flight

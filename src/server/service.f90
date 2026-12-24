@@ -51,8 +51,11 @@ module service
   real(dp) :: live_saved = 0.0_dp
 
   ! A chart of the public planet, redrawn at most every few minutes.
-  integer(int8), allocatable :: chart_png(:)
-  real(dp) :: chart_made = -1.0e9_dp
+  type :: picture
+    integer(int8), allocatable :: png(:)
+    real(dp) :: made = -1.0e9_dp
+  end type picture
+  type(picture) :: charts(N_LANGS)
 
   integer, parameter, public :: DAILY_PAST = 9, DAILY_ALL = 21       !< six-hourly frames: 48 h + 72 h
   integer, parameter, public :: N_TOP = 10
@@ -90,7 +93,7 @@ module service
     type(text) :: body
   end type cached
   type(cached) :: live_frames(N_FIELDS)
-  type(text) :: live_words
+  type(text) :: live_words(N_LANGS)
   real(dp) :: words_made = -1.0e9_dp
 
   integer(i8) :: guessed(4096) = 0_i8          !< hashes of visitors already counted today, forgotten the next day
@@ -393,17 +396,23 @@ contains
     !$omp end critical (frames_lock)
   end subroutine live_frame
 
-  subroutine live_bulletin(o)
+  subroutine live_bulletin(lang, o)
+    integer, intent(in) :: lang
     type(text), intent(inout) :: o
     type(world), allocatable :: w
+    type(outlook), allocatable :: f
+    integer :: k
     !$omp critical (words_lock)
     if (monotonic() - words_made > 30.0_dp) then
-      allocate (w)
+      allocate (w, f)
       call live_copy(w)
-      call write_bulletin(w, live_words)
+      call look_ahead(w, f)
+      do k = 1, N_LANGS
+        call write_bulletin(w, f, k, live_words(k))
+      end do
       words_made = monotonic()
     end if
-    call copy_text(live_words, o)
+    call copy_text(live_words(lang), o)
     !$omp end critical (words_lock)
   end subroutine live_bulletin
 
@@ -416,26 +425,28 @@ contains
   end subroutine copy_text
 
   !> PNG of the public planet for social cards and embeds.
-  subroutine live_chart(o)
+  subroutine live_chart(lang, o)
+    integer, intent(in) :: lang
     type(text), intent(inout) :: o
     type(world), allocatable :: w
     type(canvas) :: c
     type(bytes) :: b
     logical :: stale
     !$omp critical (chart_lock)
-    stale = monotonic() - chart_made > 300.0_dp
+    stale = monotonic() - charts(lang)%made > 300.0_dp
     if (stale) then
       allocate (w)
       call live_copy(w)
-      call draw_chart(w, c, 1200, field_index('synoptic'), .false.)
+      call draw_chart(w, c, 1200, field_index('synoptic'), .false., lang)
       call png_encode(c, b)
-      if (allocated(chart_png)) deallocate (chart_png)
-      allocate (chart_png(b%n)); chart_png = b%b(1:b%n)
-      chart_made = monotonic()
+      charts(lang)%png = b%b(1:b%n)
+      charts(lang)%made = monotonic()
     end if
-    call o%reset(size(chart_png))
-    o%s(1:size(chart_png)) = transfer(chart_png, repeat(' ', size(chart_png)))
-    o%n = size(chart_png)
+    associate (png => charts(lang)%png)
+      call o%reset(size(png))
+      o%s(1:size(png)) = transfer(png, repeat(' ', size(png)))
+      o%n = size(png)
+    end associate
     !$omp end critical (chart_lock)
   end subroutine live_chart
 

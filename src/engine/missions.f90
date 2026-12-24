@@ -15,8 +15,8 @@ module missions
 
   type, public :: mission
     character(12) :: key
-    character(32) :: title
-    character(200) :: brief
+    character(40) :: title(N_LANGS)
+    character(200) :: brief(N_LANGS)
     character(40) :: tools                 !< names of the tools allowed, with a blank around each
     integer :: measure
     logical :: keep                        !< true: stay below the target to the end; false: reach it
@@ -27,7 +27,7 @@ module missions
     integer(i8) :: seed
     integer :: days, moves, par
     real(dp) :: reach                      !< largest tool radius in km
-    character(16) :: place
+    character(12) :: place(N_LANGS)
     real(dp) :: lat, lon
   end type mission
 
@@ -41,27 +41,48 @@ module missions
   end type attempt
 
   type(mission), parameter, public :: MISSIONS_LIST(N_MISSIONS) = [ &
-    mission('sahara', 'Rain for the Sahara', &
+    mission('sahara', [character(40) :: 'Rain for the Sahara', 'Ploaie în Sahara'], &
+      [character(200) :: &
       'The marked part of the desert gets two millimetres in this January week. Bring it ten.', &
-      ' low high jet wet raise ', RAIN_IN, .false., 10.0_dp, 'mm', 1, 1, 1_i8, 7, 3, 2, 2000.0_dp, 'Sahara', 23.0_dp, 12.0_dp), &
-    mission('flight', 'Tailwind to New York', &
+      'Partea marcată din deșert primește doi milimetri în săptămâna asta de ianuarie. Adu-i zece.'], &
+      ' low high jet wet raise ', RAIN_IN, .false., 10.0_dp, 'mm', 1, 1, 1_i8, 7, 3, 2, 2000.0_dp, &
+      [character(12) :: 'Sahara', 'Sahara'], 23.0_dp, 12.0_dp), &
+    mission('flight', [character(40) :: 'Tailwind to New York', 'Vânt din spate spre New York'], &
+      [character(200) :: &
       'London to New York means flying into the wind. Turn the wind around, so that the trip takes 5 hours and 30 minutes.', &
-      ' high low cold heat ', FLIGHT_TIME, .false., 5.5_dp, 'h', 2, 1, 1_i8, 3, 4, 3, 2000.0_dp, '', 0.0_dp, 0.0_dp), &
-    mission('london', 'A dry week in London', &
+      'De la Londra la New York zbori împotriva vântului. Întoarce vântul, ca drumul să dureze 5 ore și 30 de minute.'], &
+      ' high low cold heat ', FLIGHT_TIME, .false., 5.5_dp, 'h', 2, 1, 1_i8, 3, 4, 3, 2000.0_dp, &
+      [character(12) :: '', ''], 0.0_dp, 0.0_dp), &
+    mission('london', [character(40) :: 'A dry week in London', 'O săptămână uscată la Londra'], &
+      [character(200) :: &
       'Seven days, one garden party after another. Let no more than one millimetre of rain fall.', &
-      ' high low jet ', RAIN_AT, .true., 1.0_dp, 'mm', 2, 1, 2_i8, 7, 3, 2, 2000.0_dp, 'London', 51.5_dp, 0.0_dp), &
-    mission('typhoon', 'Turn the typhoon away', &
+      'Șapte zile cu petreceri în grădină. Nu lăsa să cadă mai mult de un milimetru de ploaie.'], &
+      ' high low jet ', RAIN_AT, .true., 1.0_dp, 'mm', 2, 1, 2_i8, 7, 3, 2, 2000.0_dp, &
+      [character(12) :: 'London', 'Londra'], 51.5_dp, 0.0_dp), &
+    mission('typhoon', [character(40) :: 'Turn the typhoon away', 'Întoarce taifunul din drum'], &
+      [character(200) :: &
       'In three days a typhoon will cross Taiwan. Keep the wind within 400 km of Taipei below 40 m/s for five days.', &
-      ' high low jet cold dry ', WIND_NEAR, .true., 40.0_dp, 'm/s', 0, 3, 22_i8, 5, 3, 1, 1500.0_dp, 'Taipei', 25.0_dp, 121.5_dp), &
-    mission('thaw', 'Stop the ice age', &
+      'Peste trei zile un taifun trece peste Taiwan. Cinci zile, pe o rază de 400 km de Taipei, ține vântul sub 40 m/s.'], &
+      ' high low jet cold dry ', WIND_NEAR, .true., 40.0_dp, 'm/s', 0, 3, 22_i8, 5, 3, 1, 1500.0_dp, &
+      [character(12) :: 'Taipei', 'Taipei'], 25.0_dp, 121.5_dp), &
+    mission('thaw', [character(40) :: 'Stop the ice age', 'Oprește era glaciară'], &
+      [character(200) :: &
       'Every ten days the ice takes another two percent of this planet. Push it back to 64% within a month.', &
-      ' heat low volcano wet jet ', ICE, .false., 64.0_dp, '%', 1, 5, 1_i8, 30, 6, 5, 3000.0_dp, '', 0.0_dp, 0.0_dp), &
-    mission('balloon', 'Around the world', &
+      'La fiecare zece zile gheața mai ocupă două procente din planetă. Împinge-o înapoi la 64% într-o lună.'], &
+      ' heat low volcano wet jet ', ICE, .false., 64.0_dp, '%', 1, 5, 1_i8, 30, 6, 5, 3000.0_dp, &
+      [character(12) :: '', ''], 0.0_dp, 0.0_dp), &
+    mission('balloon', [character(40) :: 'Around the world', 'În jurul lumii'], &
+      [character(200) :: &
       'Release one balloon and get it once around the planet in ten days.', &
-      ' balloon jet high low ', LAP, .false., 360.0_dp, 'degrees', 0, 1, 1_i8, 10, 4, 3, 2000.0_dp, '', 0.0_dp, 0.0_dp), &
-    mission('cairo', 'Snow in Cairo', &
+      'Lansează un singur balon și du-l o dată în jurul planetei în zece zile.'], &
+      ' balloon jet high low ', LAP, .false., 360.0_dp, 'degrees', 0, 1, 1_i8, 10, 4, 3, 2000.0_dp, &
+      [character(12) :: '', ''], 0.0_dp, 0.0_dp), &
+    mission('cairo', [character(40) :: 'Snow in Cairo', 'Zăpadă la Cairo'], &
+      [character(200) :: &
       'Cover a fifth of the ground around Cairo with snow within a week. The cold has to come with the wind.', &
-      ' high low jet wet ', SNOW_AT, .false., 20.0_dp, '%', 0, 1, 1_i8, 7, 5, 4, 1500.0_dp, 'Cairo', 30.0_dp, 31.2_dp) ]
+      'Într-o săptămână, acoperă cu zăpadă o cincime din uscatul din jurul Cairoului. Frigul trebuie adus de vânt.'], &
+      ' high low jet wet ', SNOW_AT, .false., 20.0_dp, '%', 0, 1, 1_i8, 7, 5, 4, 1500.0_dp, &
+      [character(12) :: 'Cairo', 'Cairo'], 30.0_dp, 31.2_dp) ]
 
   !> The start of a mission in single precision. The climates in the scenario library depend
   !> on the compiler that spun them up; a puzzle must be the same everywhere.

@@ -67,7 +67,7 @@ contains
       call fail(p, 405, 'method', 'Use GET or POST.')
       return
     end if
-    if (r%path(1:5) /= '/api/' .and. r%path(1:3) /= '/p/') then
+    if (r%path(1:5) /= '/api/' .and. r%path(1:3) /= '/p/' .and. r%path(1:6) /= '/ro/p/') then
       call site(r, p, get)
       return
     end if
@@ -107,8 +107,8 @@ contains
     case ('/api/world/balloon');  if (allowed(post)) call balloon_route()
     case ('/api/world/butterfly'); if (allowed(post)) call butterfly_route()
     case default
-      if (r%path(1:3) == '/p/') then
-        if (allowed(get)) call card_page_route()
+      if (r%path(1:5) /= '/api/') then
+        if (allowed(get)) call card_page_route(merge(LANG_RO, LANG_EN, r%path(1:4) == '/ro/'))
       else
         call fail(p, 404, 'route', 'No such endpoint.')
       end if
@@ -167,6 +167,15 @@ contains
       end if
     end function field_given
 
+    logical function lang_given(lang) result(ok)
+      integer, intent(out) :: lang
+      character(64) :: v
+      v = param(r, 'lang')
+      lang = merge(LANG_RO, LANG_EN, v == 'ro')
+      ok = v == '' .or. v == 'en' .or. v == 'ro'
+      if (.not. ok) call bad('lang')
+    end function lang_given
+
     logical function place(la, lo) result(ok)
       real(dp), intent(out) :: la, lo
       logical :: g1, g2
@@ -189,7 +198,9 @@ contains
     end subroutine health
 
     subroutine catalogue_route()
-      call build_catalogue(p%body)
+      integer :: lang
+      if (.not. lang_given(lang)) return
+      call build_catalogue(lang, p%body)
       p%cache = 'public, max-age=600'
     end subroutine catalogue_route
 
@@ -339,15 +350,18 @@ contains
       end select
     end subroutine share_route
 
-    subroutine card_page_route()
+    subroutine card_page_route(lang)
+      integer, intent(in) :: lang
       type(world), allocatable :: w
+      character(len(r%path)) :: id
       logical :: ok
       allocate (w)
-      call card_load(trim(r%path(4:)), w, ok)
+      id = r%path(merge(7, 4, lang == LANG_RO):)
+      call card_load(trim(id), w, ok)
       if (ok) then
-        call card_page(w, trim(r%path(4:)), p%body)
+        call card_page(w, trim(id), lang, p%body)
       else
-        call gone_page(p%body)
+        call gone_page(lang, p%body)
         p%status = 404
       end if
       p%ctype = 'text/html; charset=utf-8'; p%page = .true.
@@ -357,14 +371,16 @@ contains
       type(world), allocatable :: w
       type(canvas) :: c
       type(bytes) :: b
+      integer :: lang
       logical :: ok
+      if (.not. lang_given(lang)) return
       allocate (w)
       call card_load(param(r, 'id'), w, ok)
       if (.not. ok) then
         call fail(p, 404, 'card', 'This shared planet is no longer kept.')
         return
       end if
-      call draw_chart(w, c, 1200, field_index('synoptic'), .false.)
+      call draw_chart(w, c, 1200, field_index('synoptic'), .false., lang)
       call png_encode(c, b)
       call put_bytes(b)
       p%ctype = 'image/png'; p%cache = 'public, max-age=86400'            ! a card never changes
@@ -558,12 +574,16 @@ contains
 
     subroutine bulletin_route()
       type(world), allocatable :: w
+      type(outlook), allocatable :: f
+      integer :: lang
+      if (.not. lang_given(lang)) return
       if (r%world == '') then
-        call live_bulletin(p%body)
+        call live_bulletin(lang, p%body)
       else
-        allocate (w)
+        allocate (w, f)
         if (.not. borrowed(w)) return
-        call write_bulletin(w, p%body)
+        call look_ahead(w, f)
+        call write_bulletin(w, f, lang, p%body)
       end if
     end subroutine bulletin_route
 
@@ -571,15 +591,16 @@ contains
       type(world), allocatable :: w
       type(canvas) :: c
       type(bytes) :: b
-      integer :: f
+      integer :: f, lang
       if (.not. field_given(f)) return
+      if (.not. lang_given(lang)) return
       if (r%world == '' .and. param(r, 'field') == '') then
-        call live_chart(p%body)
+        call live_chart(lang, p%body)
         p%cache = 'public, max-age=300'
       else
         allocate (w)
         if (.not. borrowed(w)) return
-        call draw_chart(w, c, 1200, f, .false.)
+        call draw_chart(w, c, 1200, f, .false., lang)
         call png_encode(c, b)
         call put_bytes(b)
       end if
@@ -662,16 +683,17 @@ contains
       type(world), allocatable :: w
       type(canvas) :: c
       type(bytes) :: b
-      integer :: f, n, k, pal(3, 0:255), per
+      integer :: f, n, k, pal(3, 0:255), per, lang
       integer, allocatable :: lut(:), idx(:)
       if (.not. field_given(f)) return
+      if (.not. lang_given(lang)) return
       allocate (w)
       if (.not. borrowed(w)) return
       if (.not. heavy_begin()) return
       call bytes_init(b, 1000000)
       per = max(1, nint(4 * 3600 / w%b%tick))
       do n = 0, 18
-        call draw_chart(w, c, 600, f, .true.)
+        call draw_chart(w, c, 600, f, .true., lang)
         if (n == 0) then
           call make_palette(c, pal)
           allocate (lut(0:32767), idx(c%w * c%h)); lut = -1
@@ -788,14 +810,14 @@ contains
     ok = .false.
     if (static_dir /= '' .and. get) then
       path = r%path
-      if (path == '/') path = '/index'
+      if (path(len_trim(path):) == '/') path = trim(path) // 'index'
       if (index(path, '.') == 0) path = trim(path) // '.html'
       if (safe_path(trim(path))) then
         p%ctype = content_type(trim(path))
         if (p%ctype /= '') call read_file(trim(path), p%body, ok)
       end if
       if (.not. ok) then
-        call read_file('/404.html', p%body, ok)
+        call read_file(merge('/ro/404.html', '/404.html   ', path(1:4) == '/ro/'), p%body, ok)
         p%status = 404; p%ctype = 'text/html; charset=utf-8'
       end if
       p%cache = 'no-cache'; p%page = .true.

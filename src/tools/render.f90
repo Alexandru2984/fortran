@@ -1,4 +1,4 @@
-!> Command-line renderer: render SCENARIO FIELD HOURS WIDTH OUT.png|OUT.gif
+!> Command-line renderer: render SCENARIO FIELD HOURS WIDTH OUT.png|OUT.gif [ro]
 program render
   use kinds
   use planet
@@ -10,14 +10,15 @@ program render
   type(world), allocatable :: w
   type(canvas) :: c
   type(bytes) :: o
-  character(256) :: a(5)
-  integer :: k, hours, width, unit, pal(3, 0:255), n
+  character(256) :: a(6)
+  integer :: lang, k, hours, width, unit, pal(3, 0:255), n
   integer, allocatable :: lut(:), idx(:)
   logical :: ok
-  do k = 1, 5
+  do k = 1, 6
     call get_command_argument(k, a(k))
   end do
-  if (a(5) == '') error stop 'usage: render SCENARIO FIELD HOURS WIDTH OUT.png|OUT.gif'
+  if (a(5) == '') error stop 'usage: render SCENARIO FIELD HOURS WIDTH OUT.png|OUT.gif [ro]'
+  lang = merge(LANG_RO, LANG_EN, a(6) == 'ro')
   read (a(3), *) hours; read (a(4), *) width
   call planet_init_module()
   call library_load('data/scenarios.bin', ok)
@@ -27,7 +28,7 @@ program render
   if (index(a(5), '.gif') > 0) then
     call bytes_init(o, 1000000)
     do n = 0, hours, 6
-      call draw_chart(w, c, width, field_index(trim(a(2))), .true.)
+      call draw_chart(w, c, width, field_index(trim(a(2))), .true., lang)
       if (n == 0) then
         call make_palette(c, pal)
         allocate (lut(0:32767), idx(c%w * c%h)); lut = -1
@@ -44,7 +45,7 @@ program render
     do k = 1, nint(hours * 3600 / w%b%tick)
       call planet_tick(w)
     end do
-    call draw_chart(w, c, width, field_index(trim(a(2))), .false.)
+    call draw_chart(w, c, width, field_index(trim(a(2))), .false., lang)
     call png_encode(c, o)
   end if
   open (newunit=unit, file=trim(a(5)), access='stream', form='unformatted', status='replace')

@@ -15,20 +15,24 @@ module chart
   integer, parameter, public :: N_FIELDS = 8
   type, public :: field_info
     character(8) :: key
-    character(24) :: title
+    character(28) :: title(N_LANGS)
     character(6) :: unit
   end type field_info
   type(field_info), parameter, public :: FIELDS(N_FIELDS) = [ &
-    field_info('synoptic', 'RAIN AND FRONTS', 'MM/H'), field_info('temp', 'AIR TEMPERATURE', 'C'), &
-    field_info('wind', 'WIND SPEED', 'M/S'), field_info('height', 'HEIGHT OF 500 HPA', 'DAM'), &
-    field_info('vort', 'RELATIVE VORTICITY', '1E-5/S'), field_info('water', 'WATER IN THE AIR', 'MM'), &
-    field_info('ash', 'ASH AND DUST', 'OPT.D'), field_info('ice', 'ICE AND SNOW', '%') ]
+    field_info('synoptic', [character(28) :: 'RAIN AND FRONTS', 'PLOAIE ȘI FRONTURI'], 'MM/H'), &
+    field_info('temp', [character(28) :: 'AIR TEMPERATURE', 'TEMPERATURA AERULUI'], 'C'), &
+    field_info('wind', [character(28) :: 'WIND SPEED', 'VITEZA VÂNTULUI'], 'M/S'), &
+    field_info('height', [character(28) :: 'HEIGHT OF 500 HPA', 'ÎNĂLȚIMEA LA 500 HPA'], 'DAM'), &
+    field_info('vort', [character(28) :: 'RELATIVE VORTICITY', 'VORTICITATE RELATIVĂ'], '1E-5/S'), &
+    field_info('water', [character(28) :: 'WATER IN THE AIR', 'APA DIN AER'], 'MM'), &
+    field_info('ash', [character(28) :: 'ASH AND DUST', 'CENUȘĂ ȘI PRAF'], 'OPT.D'), &
+    field_info('ice', [character(28) :: 'ICE AND SNOW', 'GHEAȚĂ ȘI ZĂPADĂ'], '%') ]
 
   real(sp), parameter :: INK(3) = [23, 36, 43], PAPER(3) = [243, 245, 241], MAGENTA(3) = [168, 36, 110]
   real(sp), parameter :: SEA(3) = [215, 230, 234], SOIL(3) = [235, 221, 180], LINE(3) = [52, 84, 104]
   real(sp), parameter :: COLD(3) = [31, 79, 163], WARM(3) = [194, 49, 43]
 
-  public :: draw_chart, field_values, field_index, field_range, day_label
+  public :: draw_chart, field_values, field_index, field_range
 
 contains
 
@@ -135,20 +139,22 @@ contains
     rgb = col(:, k) + (col(:, k + 1) - col(:, k)) * t
   end subroutine ramp
 
-  pure function day_label(w) result(s)
+  pure function day_label(w, lang) result(s)
     type(world), intent(in) :: w
+    integer, intent(in) :: lang
     character(20) :: s
     integer :: h, d
     h = nint(w%ticks * w%b%tick / 3600.0_dp)
     d = h / 24
-    write (s, '(a,i0,a,i2.2,a)') 'DAY ', d, '  ', mod(h, 24), ':00'
+    write (s, '(a,i0,a,i2.2,a)') trim(merge('ZIUA', 'DAY ', lang == LANG_RO)) // ' ', d, '  ', mod(h, 24), ':00'
   end function day_label
 
-  subroutine draw_chart(w, c, width, field, plain)
+  subroutine draw_chart(w, c, width, field, plain, lang)
     type(world), intent(in) :: w
     type(canvas), intent(inout) :: c
     integer, intent(in) :: width, field
     logical, intent(in) :: plain          !< skip small print, for thumbnails and film frames
+    integer, intent(in) :: lang
     type(line_set), allocatable :: l
     type(centre) :: ctr(MAX_CENTRES)
     real(dp) :: g(NLON, NLAT), level, step, speed(MAX_LINES), la, lo
@@ -247,7 +253,7 @@ contains
     do k = 1, n
       x = xlo(ctr(k)%lon); y = yy(ctr(k)%lat)
       if (y < 14 * s .or. y > height - strip - 10 * s) cycle
-      call halo_label(x - 6 * s, y + 8 * s, merge('H', 'L', ctr(k)%high), 17.0_sp * s, 2.8_sp * s, &
+      call halo_label(x - 6 * s, y + 8 * s, centre_letter(ctr(k)%high), 17.0_sp * s, 2.8_sp * s, &
                       merge(COLD, WARM, ctr(k)%high))
     end do
     call title_block()
@@ -287,6 +293,12 @@ contains
         call c%segment(x1, y1, x2, y2, wd, rgb, al)
       end do
     end subroutine draw_line
+
+    !> High and low; in Romanian M for "maxim" and D for "depresiune".
+    pure character(1) function centre_letter(high) result(ch)
+      logical, intent(in) :: high
+      ch = merge(merge('M', 'D', high), merge('H', 'L', high), lang == LANG_RO)
+    end function centre_letter
 
     subroutine contour_label(k)
       integer, intent(in) :: k
@@ -366,17 +378,17 @@ contains
       call c%segment(1.0_sp, y0 + 0.5_sp, real(width, sp), y0 + 0.5_sp, 1.6_sp * s, INK, 1.0_sp)
       if (plain) then
         call c%label(10 * s, height - 10 * s, 'FORTRAN.MICUTU.COM', 13.0_sp * s, 1.8_sp * s, INK)
-        call c%label(330 * s, height - 10 * s, trim(day_label(w)), 13.0_sp * s, 1.8_sp * s, MAGENTA)
-        call c%label(620 * s, height - 10 * s, trim(CATALOGUE(w%scenario)%title), 13.0_sp * s, 1.5_sp * s, INK)
+        call c%label(330 * s, height - 10 * s, trim(day_label(w, lang)), 13.0_sp * s, 1.8_sp * s, MAGENTA)
+        call c%label(620 * s, height - 10 * s, trim(CATALOGUE(w%scenario)%title(lang)), 13.0_sp * s, 1.5_sp * s, INK)
         return
       end if
       call c%label(18 * s, y0 + 36 * s, 'FORTRAN WEATHER', 20.0_sp * s, 3.0_sp * s, INK)
       call c%label(18 * s, y0 + 62 * s, 'FORTRAN.MICUTU.COM', 11.0_sp * s, 1.4_sp * s, INK)
       call c%segment(330 * s, y0 + 1.0_sp, 330 * s, real(height, sp), 1.0_sp * s, INK, 1.0_sp)
-      call c%label(350 * s, y0 + 32 * s, trim(CATALOGUE(w%scenario)%title), 14.0_sp * s, 2.0_sp * s, INK)
-      call c%label(350 * s, y0 + 60 * s, trim(day_label(w)), 14.0_sp * s, 2.0_sp * s, MAGENTA)
+      call c%label(350 * s, y0 + 32 * s, trim(CATALOGUE(w%scenario)%title(lang)), 14.0_sp * s, 2.0_sp * s, INK)
+      call c%label(350 * s, y0 + 60 * s, trim(day_label(w, lang)), 14.0_sp * s, 2.0_sp * s, MAGENTA)
       call c%segment(750 * s, y0 + 1.0_sp, 750 * s, real(height, sp), 1.0_sp * s, INK, 1.0_sp)
-      call c%label(770 * s, y0 + 26 * s, trim(FIELDS(f)%title) // '  ' // trim(FIELDS(f)%unit), 10.0_sp * s, 1.4_sp * s, INK)
+      call c%label(770 * s, y0 + 26 * s, trim(FIELDS(f)%title(lang)) // '  ' // trim(FIELDS(f)%unit), 10.0_sp * s, 1.4_sp * s, INK)
       do k = 0, nint(400 * s)
         x = 770 * s + k; u = lo_v + (hi_v - lo_v) * k / (400 * s)
         call shade(f, on_scale(u), rgb, a)

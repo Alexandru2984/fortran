@@ -122,10 +122,13 @@ contains
   pure real(sp) function text_width(t, size) result(w)
     character(*), intent(in) :: t
     real(sp), intent(in) :: size
+    character(1) :: ch
+    character(8) :: accent
     integer :: k
-    w = 0.0_sp
-    do k = 1, len_trim(t)
-      w = w + advance(t(k:k)) * size / 6.0_sp
+    w = 0.0_sp; k = 1
+    do while (k <= len_trim(t))
+      call next_letter(t, k, ch, accent)
+      w = w + advance(ch) * size / 6.0_sp
     end do
     w = w - 2.0_sp * size / 6.0_sp
   end function text_width
@@ -138,6 +141,30 @@ contains
     end select
   end function advance
 
+  !> The plain letter at t(k:) and the strokes of its accent; k moves on to the next letter.
+  !> Knows the five Romanian letters outside ASCII. Digits below 0 are above the cap height.
+  pure subroutine next_letter(t, k, ch, accent)
+    character(*), intent(in) :: t
+    integer, intent(inout) :: k
+    character(1), intent(out) :: ch
+    character(8), intent(out) :: accent
+    ch = t(k:k); accent = ''
+    if (ichar(ch) >= 128 .and. k < len(t)) then
+      ch = '?'
+      select case (t(k:k + 1))
+      case ('ă', 'Ă'); ch = 'A'; accent = '1.2/3.'
+      case ('â', 'Â'); ch = 'A'; accent = '1/2.3/'
+      case ('î', 'Î'); ch = 'I'; accent = '1/2.3/'
+      case ('ș', 'Ș'); ch = 'S'; accent = '2718'
+      case ('ț', 'Ț'); ch = 'T'; accent = '2718'
+      end select
+      k = k + 2
+    else
+      if (ch >= 'a' .and. ch <= 'z') ch = achar(iachar(ch) - 32)
+      k = k + 1
+    end if
+  end subroutine next_letter
+
   !> Text with cap height `size`; (x, y) is the left end of the baseline.
   pure subroutine label(c, x, y, t, size, weight, rgb, alpha)
     class(canvas), intent(inout) :: c
@@ -145,33 +172,42 @@ contains
     character(*), intent(in) :: t
     real(sp), intent(in), optional :: alpha
     character(1) :: ch
-    character(56) :: g
-    integer :: k, m, p, ax, ay, bx, by
+    character(8) :: accent
+    integer :: k, p
     real(sp) :: s, x0, a
-    logical :: pen
     s = size / 6.0_sp; x0 = x; a = 1.0_sp
     if (present(alpha)) a = alpha
-    do k = 1, len_trim(t)
-      ch = t(k:k)
-      if (ch >= 'a' .and. ch <= 'z') ch = achar(iachar(ch) - 32)
+    k = 1
+    do while (k <= len_trim(t))
+      call next_letter(t, k, ch, accent)
       p = index(ORDER, ch)
       if (advance(ch) < 5.0_sp) x0 = x0 - 1.2_sp * s
       if (p > 0) then
-        g = GLYPHS(p - 1)
-        pen = .false.; m = 1; ax = 0; ay = 0
-        do while (m < len_trim(g))
-          if (g(m:m) == ' ') then
-            pen = .false.; m = m + 1
-            cycle
-          end if
-          bx = iachar(g(m:m)) - 48; by = iachar(g(m + 1:m + 1)) - 48
-          if (pen) call c%segment(x0 + ax * s, y + (ay - 6) * s, x0 + bx * s, y + (by - 6) * s, weight, rgb, a)
-          ax = bx; ay = by; pen = .true.; m = m + 2
-        end do
+        call strokes(c, GLYPHS(p - 1))
+        call strokes(c, accent)
       end if
       x0 = x0 + advance(ch) * s
       if (advance(ch) < 5.0_sp) x0 = x0 + 1.2_sp * s
     end do
+
+  contains
+
+    pure subroutine strokes(c, g)
+      class(canvas), intent(inout) :: c
+      character(*), intent(in) :: g
+      integer :: m, ax, ay, bx, by
+      logical :: pen
+      pen = .false.; m = 1; ax = 0; ay = 0
+      do while (m < len_trim(g))
+        if (g(m:m) == ' ') then
+          pen = .false.; m = m + 1
+          cycle
+        end if
+        bx = iachar(g(m:m)) - 48; by = iachar(g(m + 1:m + 1)) - 48
+        if (pen) call c%segment(x0 + ax * s, y + (ay - 6) * s, x0 + bx * s, y + (by - 6) * s, weight, rgb, a)
+        ax = bx; ay = by; pen = .true.; m = m + 2
+      end do
+    end subroutine strokes
   end subroutine label
 
 end module raster

@@ -88,7 +88,7 @@ contains
     logical :: first
 
     call m%put('{"v":1'); call m%kv_int('nlon', NLON); call m%kv_int('nlat', NLAT)
-    call m%kv_str('scenario', w%b%key); call m%kv_str('title', CATALOGUE(w%scenario)%title)
+    call m%kv_str('scenario', w%b%key); call m%kv_str('title', CATALOGUE(w%scenario)%title(LANG_EN))
     call m%kv_str('surface', SURFACES(w%b%surface))
     call m%kv_int('tick', w%ticks); call m%kv_num('hours', w%ticks * w%b%tick / 3600.0_dp, 1)
     call m%kv_num('depth', w%b%depth, 0); call m%kv_num('radius', w%b%radius / 1000.0_dp, 0)
@@ -254,17 +254,18 @@ contains
   end subroutine build_terrain
 
   !> Everything the client needs to know once: grid, scenarios, fields, cities.
-  subroutine build_catalogue(o)
+  subroutine build_catalogue(lang, o)
+    integer, intent(in) :: lang
     type(text), intent(inout) :: o
     integer :: k
-    call o%reset(16000)
+    call o%reset(20000)
     call o%put('{'); call o%kv_int('nlon', NLON); call o%kv_int('nlat', NLAT); call o%kv_int('truncation', MT)
     call o%key('lat'); call o%nums(lat / DEG, 4)
     call o%key('scenarios'); call o%put('[')
     do k = 1, N_SCENARIOS
       if (k > 1) call o%put(',')
-      call o%put('{'); call o%kv_str('key', CATALOGUE(k)%key); call o%kv_str('title', CATALOGUE(k)%title)
-      call o%kv_str('blurb', CATALOGUE(k)%blurb); call o%put('}')
+      call o%put('{'); call o%kv_str('key', CATALOGUE(k)%key); call o%kv_str('title', CATALOGUE(k)%title(lang))
+      call o%kv_str('blurb', CATALOGUE(k)%blurb(lang)); call o%put('}')
     end do
     call o%put(']'); call o%key('fields'); call o%put('[')
     do k = 1, N_FIELDS
@@ -274,20 +275,20 @@ contains
     call o%put(']'); call o%key('cities'); call o%put('[')
     do k = 1, size(STATIONS)
       if (k > 1) call o%put(',')
-      call o%put('{'); call o%kv_str('icao', STATIONS(k)%icao); call o%kv_str('name', STATIONS(k)%name)
+      call o%put('{'); call o%kv_str('icao', STATIONS(k)%icao); call o%kv_str('name', STATIONS(k)%name(lang))
       call o%kv_num('lat', STATIONS(k)%lat, 2); call o%kv_num('lon', STATIONS(k)%lon, 2); call o%put('}')
     end do
     call o%put(']'); call o%key('missions'); call o%put('[')
     do k = 1, N_MISSIONS
       associate (m => MISSIONS_LIST(k))
         if (k > 1) call o%put(',')
-        call o%put('{'); call o%kv_str('key', trim(m%key)); call o%kv_str('title', trim(m%title))
-        call o%kv_str('brief', trim(m%brief)); call o%kv_str('tools', trim(adjustl(m%tools)))
+        call o%put('{'); call o%kv_str('key', trim(m%key)); call o%kv_str('title', trim(m%title(lang)))
+        call o%kv_str('brief', trim(m%brief(lang))); call o%kv_str('tools', trim(adjustl(m%tools)))
         call o%kv_int('keep', merge(1, 0, m%keep)); call o%kv_num('target', m%target, m%decimals)
         call o%kv_str('unit', trim(m%unit)); call o%kv_int('decimals', m%decimals); call o%kv_int('days', m%days)
         call o%kv_int('moves', m%moves); call o%kv_int('par', m%par); call o%kv_num('reach', m%reach, 0)
-        if (m%place /= '') then
-          call o%kv_str('place', trim(m%place)); call o%kv_num('lat', m%lat, 1); call o%kv_num('lon', m%lon, 1)
+        if (m%lat /= 0.0_dp) then
+          call o%kv_str('place', trim(m%place(lang))); call o%kv_num('lat', m%lat, 1); call o%kv_num('lon', m%lon, 1)
         end if
         call o%put('}')
       end associate
@@ -371,7 +372,7 @@ contains
       call o%key('cities'); call o%put('[')
       do k = 1, size(STATIONS)
         if (k > 1) call o%put(',')
-        call o%put('{'); call o%kv_str('icao', STATIONS(k)%icao); call o%kv_str('name', STATIONS(k)%name)
+        call o%put('{'); call o%kv_str('icao', STATIONS(k)%icao); call o%kv_str('name', STATIONS(k)%name(LANG_EN))
         call put_report(o, w, STATIONS(k)%lat, STATIONS(k)%lon); call o%put('}')
       end do
       call o%put(']')

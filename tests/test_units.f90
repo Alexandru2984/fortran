@@ -7,6 +7,7 @@ program test_units
   use contours
   use analysis
   use bulletin
+  use missions, only: MISSIONS_LIST, N_MISSIONS
   use textbuf
   use raster
   use imagefile
@@ -150,6 +151,8 @@ contains
     call t%reset(200); call t%put('{'); call t%kv_str('a', 'x"\' // achar(10)); call t%kv_int('b', -3); call t%put('}')
     call check(index(t%view(), achar(10)) == 0 .and. index(t%view(), '\"') > 0 .and. index(t%view(), ',"b":-3}') > 0, &
                'escaping: ' // t%view())
+    call t%reset(200); call t%kv_str('a', 'Iași')
+    call check(t%view() == '"a":"Iași"', 'UTF-8 passes: ' // t%view())
     call t%reset(4)
     if (len(t%s) > 4) deallocate (t%s)
     call t%reset(4); call t%put('abc'); call t%put('de')
@@ -238,14 +241,23 @@ contains
   subroutine wording()
     type(world), allocatable :: w
     type(text) :: o
+    type(outlook), allocatable :: f
     integer :: k
     call check(all(beaufort([0.0_dp, 1.0_dp, 10.0_dp, 18.9_dp, 33.0_dp, 90.0_dp]) == [0, 1, 5, 8, 12, 12]), 'Beaufort scale')
-    allocate (w)
+    allocate (w, f)
     call planet_blank(w, 15.0_dp, 15.0_dp)
-    call write_bulletin(w, o)
+    call look_ahead(w, f)
+    call write_bulletin(w, f, LANG_EN, o)
     call check(.not. o%overflow .and. index(o%view(), '*') == 0 .and. index(o%view(), 'Variable 2 or less') > 0, 'calm bulletin')
     k = index(o%view(), '"warnings":[]')
     call check(k > 0, 'no gale warnings on a calm planet')
+    call write_bulletin(w, f, LANG_RO, o)
+    call check(.not. o%overflow .and. index(o%view(), 'Vânt variabil, cel mult forța 2') > 0 .and. &
+               index(o%view(), 'Marea Neagră') > 0 .and. index(o%view(), 'later') == 0, 'calm bulletin in Romanian')
+    call check(text_width('ȘȚĂÂÎ', 12.0) == text_width('STAAI', 12.0), 'accents take no room of their own')
+    call check(all([(CATALOGUE(k)%title(LANG_RO) /= '' .and. CATALOGUE(k)%blurb(LANG_RO) /= '', k = 1, N_SCENARIOS)]) .and. &
+               all([(MISSIONS_LIST(k)%title(LANG_RO) /= '' .and. MISSIONS_LIST(k)%brief(LANG_RO) /= '', k = 1, N_MISSIONS)]), &
+               'every scenario and mission has Romanian texts')
   end subroutine wording
 
 end program test_units

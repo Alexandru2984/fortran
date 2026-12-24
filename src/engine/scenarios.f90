@@ -10,31 +10,51 @@ module scenarios
 
   type, public :: catalogue_entry
     character(24) :: key
-    character(40) :: title
-    character(200) :: blurb
+    character(40) :: title(N_LANGS)
+    character(200) :: blurb(N_LANGS)
   end type catalogue_entry
 
   type(catalogue_entry), parameter, public :: CATALOGUE(N_SCENARIOS) = [ &
-    catalogue_entry('earth-january', 'Earth, January', &
-      'Northern winter with real coastlines and relief. Strong westerlies, storms crossing the Atlantic and Pacific.'), &
-    catalogue_entry('earth-july', 'Earth, July', &
-      'Northern summer. The jet weakens and retreats north while the Southern Ocean roars.'), &
-    catalogue_entry('typhoon', 'Typhoon season', &
-      'One cyclone heads for the Philippine Sea, another for Florida. Both live off warm water and die on land.'), &
-    catalogue_entry('eruption', 'Toba erupts again', &
-      'A supervolcano in Sumatra loads the air with ash. The cloud drifts around the tropics and shades the ground.'), &
-    catalogue_entry('snowball', 'Snowball Earth', &
-      'The ice is closing in on the equator. Carbon dioxide holds it back, only a brighter sun melts it.'), &
-    catalogue_entry('mars', 'Mars, dust season', &
-      'Real Martian relief, a third of the gravity and a dust storm spreading from Hellas.'), &
-    catalogue_entry('jupiter', 'Jupiter', &
-      'Alternating jets on a planet that turns in ten hours, with a red spot rolling between two of them.'), &
-    catalogue_entry('eyeball', 'Tidally locked world', &
-      'One side always faces the star, as may be the case for TRAPPIST-1e. One warm sea on a frozen planet.'), &
-    catalogue_entry('aquaplanet', 'Ocean planet', &
-      'Earth without continents at equinox. The cleanest place to see how rotation makes the jets.'), &
-    catalogue_entry('rossby', 'Rossby-Haurwitz wave', &
-      'The four-lobed wave used since 1992 to test atmosphere models. No weather, just mathematics.') ]
+    catalogue_entry('earth-january', [character(40) :: 'Earth, January', 'Pământ, ianuarie'], &
+      [character(200) :: &
+      'Northern winter with real coastlines and relief. Strong westerlies, storms crossing the Atlantic and Pacific.', &
+      'Iarnă în emisfera nordică, cu relief real. Vânturi puternice de vest și furtuni peste Atlantic și Pacific.']), &
+    catalogue_entry('earth-july', [character(40) :: 'Earth, July', 'Pământ, iulie'], &
+      [character(200) :: &
+      'Northern summer. The jet weakens and retreats north while the Southern Ocean roars.', &
+      'Vară în emisfera nordică. Curentul-jet slăbește și se retrage spre nord, iar Oceanul Sudic urlă.']), &
+    catalogue_entry('typhoon', [character(40) :: 'Typhoon season', 'Sezonul taifunurilor'], &
+      [character(200) :: &
+      'One cyclone heads for the Philippine Sea, another for Florida. Both live off warm water and die on land.', &
+      'Un ciclon se îndreaptă spre Marea Filipinelor, altul spre Florida. Ambele trăiesc din apa caldă și mor pe uscat.']), &
+    catalogue_entry('eruption', [character(40) :: 'Toba erupts again', 'Toba erupe din nou'], &
+      [character(200) :: &
+      'A supervolcano in Sumatra loads the air with ash. The cloud drifts around the tropics and shades the ground.', &
+      'Un supervulcan din Sumatra încarcă aerul cu cenușă. Norul plutește în jurul tropicelor și umbrește solul.']), &
+    catalogue_entry('snowball', [character(40) :: 'Snowball Earth', 'Pământul înghețat'], &
+      [character(200) :: &
+      'The ice is closing in on the equator. Carbon dioxide holds it back, only a brighter sun melts it.', &
+      'Gheața se apropie de ecuator. Dioxidul de carbon o ține pe loc, dar numai un soare mai puternic o topește.']), &
+    catalogue_entry('mars', [character(40) :: 'Mars, dust season', 'Marte, sezonul prafului'], &
+      [character(200) :: &
+      'Real Martian relief, a third of the gravity and a dust storm spreading from Hellas.', &
+      'Relieful adevărat de pe Marte, o treime din gravitație și o furtună de praf care se întinde din Hellas.']), &
+    catalogue_entry('jupiter', [character(40) :: 'Jupiter', 'Jupiter'], &
+      [character(200) :: &
+      'Alternating jets on a planet that turns in ten hours, with a red spot rolling between two of them.', &
+      'Curenți-jet alternanți pe o planetă care se rotește în zece ore, cu o pată roșie prinsă între doi dintre ei.']), &
+    catalogue_entry('eyeball', [character(40) :: 'Tidally locked world', 'Planeta cu o față la soare'], &
+      [character(200) :: &
+      'One side always faces the star, as may be the case for TRAPPIST-1e. One warm sea on a frozen planet.', &
+      'O parte privește mereu spre stea, poate ca pe TRAPPIST-1e. O singură mare caldă pe o planetă înghețată.']), &
+    catalogue_entry('aquaplanet', [character(40) :: 'Ocean planet', 'Planeta ocean'], &
+      [character(200) :: &
+      'Earth without continents at equinox. The cleanest place to see how rotation makes the jets.', &
+      'Pământul fără continente, la echinocțiu. Aici se vede cel mai bine cum rotația creează curenții-jet.']), &
+    catalogue_entry('rossby', [character(40) :: 'Rossby-Haurwitz wave', 'Unda Rossby-Haurwitz'], &
+      [character(200) :: &
+      'The four-lobed wave used since 1992 to test atmosphere models. No weather, just mathematics.', &
+      'Unda cu patru lobi cu care se testează modelele atmosferei din 1992. Fără vreme, doar matematică.']) ]
 
   integer, parameter :: MAGIC = 826889030, VERSION = 3
   type(world), allocatable, save :: library(:)

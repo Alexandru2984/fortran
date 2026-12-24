@@ -8,6 +8,9 @@ module kinds
   integer, parameter :: sp = real32
   integer, parameter :: i8 = int64
 
+  !> Languages of the texts people read. Tables hold them side by side in this order.
+  integer, parameter :: LANG_EN = 1, LANG_RO = 2, N_LANGS = 2
+
   real(dp), parameter :: PI = 3.14159265358979323846_dp
   real(dp), parameter :: DEG = PI / 180.0_dp
   real(dp), parameter :: DAY = 86400.0_dp

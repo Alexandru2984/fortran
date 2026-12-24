@@ -21,7 +21,21 @@ module textbuf
     procedure :: view
   end type text
 
+  public :: say
+
 contains
+
+  !> The same words in the language wanted.
+  pure function say(lang, en, ro) result(s)
+    integer, intent(in) :: lang
+    character(*), intent(in) :: en, ro
+    character(:), allocatable :: s
+    if (lang == LANG_RO) then
+      s = ro
+    else
+      s = en
+    end if
+  end function say
 
   subroutine reset(t, capacity)
     class(text), intent(inout) :: t
@@ -112,7 +126,12 @@ contains
       select case (v(k:k))
       case ('"', '\'); call t%put('\' // v(k:k))
       case (' ':'!', '#':'[', ']':'~'); call t%put(v(k:k))
-      case default; call t%put(' ')
+      case default                                       ! bytes of a longer UTF-8 character
+        if (ichar(v(k:k)) >= 128) then
+          call t%put(v(k:k))
+        else
+          call t%put(' ')
+        end if
       end select
     end do
     call t%put('"')
