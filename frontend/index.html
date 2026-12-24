@@ -163,10 +163,11 @@
       <section>
         <h3>Keep or share</h3>
         <p class="buttons">
+          <button type="button" id="share-planet">Share this moment</button>
           <button type="button" id="save-chart">Save the chart</button>
           <button type="button" id="make-film">Film the next 3 days</button>
-          <button type="button" id="copy-link">Copy link</button>
         </p>
+        <div id="shared"></div>
         <div id="film"></div>
       </section>
     </div>
@@ -211,14 +212,16 @@
       <h2>Daily challenge</h2>
       <p class="issued" id="challenge-date"></p>
       <p id="challenge-text">Everybody gets the same storm each day. Say where it will be in three days.</p>
+      <p id="player">You play as <b id="player-name"></b>. <button type="button" id="player-next" class="quiet">Another name</button></p>
       <p class="buttons"><button type="button" id="guess-send" class="primary" disabled>Send my forecast</button><button type="button" id="replay">Watch again</button></p>
       <div id="result" hidden>
         <p class="score" id="result-km"></p>
         <p id="result-text"></p>
         <p class="buttons"><button type="button" id="result-share">Share the result</button></p>
-        <div id="result-plot"></div>
       </div>
       <dl class="stats" id="challenge-stats"></dl>
+      <div id="boards"></div>
+      <div id="result-plot"></div>
     </div>
   </aside>
 </main>

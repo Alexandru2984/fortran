@@ -50,7 +50,15 @@ button[aria-busy=true] { cursor: progress; background: repeating-linear-gradient
 :focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
 select { background: var(--paper); border: 1px solid var(--ink); border-radius: 0; padding: 6px 8px; min-height: 36px; width: 100%; }
 input[type=range] { width: 100%; height: 28px; margin: 0; accent-color: var(--ink); cursor: pointer; }
+input[type=text] { background: var(--paper); border: 1px solid var(--ink); border-radius: 0; padding: 7px 10px; min-height: 36px; min-width: 0; font: 13px/1.4 'B612 Mono', monospace; }
 .buttons { display: flex; flex-wrap: wrap; gap: 8px; }
+.link { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; margin: 12px 0 8px; }
+button.quiet { border: 0; padding: 0; min-height: 0; text-decoration: underline; text-underline-offset: .18em; }
+button.quiet:hover:not(:disabled) { background: none; color: var(--accent); }
+.board { list-style: none; counter-reset: place; padding: 0; margin: 6px 0 0; }
+.board li { counter-increment: place; display: grid; grid-template-columns: 1.8em 1fr auto; padding: 5px 0; border-bottom: 1px solid var(--rule); }
+.board li::before { content: counter(place); color: var(--soft); font-variant-numeric: tabular-nums; }
+.board .me { font-weight: 700; } .board .me span:first-child::after { content: ' (you)'; color: var(--accent); }
 
 /* ---------- header ---------- */
 .top { display: flex; align-items: baseline; justify-content: space-between; gap: 20px; padding: 10px 16px; border-bottom: 1px solid var(--ink); }
@@ -238,6 +246,8 @@ code, pre { font: 400 .84em/1.55 "B612 Mono", monospace; }
 .prose p code, .prose li code { background: var(--fill); padding: .1em .3em; overflow-wrap: anywhere; }
 .prose pre { background: var(--ink); color: var(--on-ink); padding: 14px 16px; overflow-x: auto; margin: 0; font-size: 13.5px; } .prose pre code { font-size: inherit; }
 .go a { display: inline-block; border: 1px solid var(--ink); padding: 10px 16px; font-weight: 600; text-decoration: none; margin-top: 14px; } .go a:hover { background: var(--fill); }
+.go a.primary { background: var(--ink); color: var(--on-ink); } .go a.primary:hover { background: var(--accent); border-color: var(--accent); }
+.prose > .wide { grid-column: 2 / -1; } .wide img { width: 100%; height: auto; display: block; border: 1px solid var(--ink); }
 .atlas { max-width: 1240px; margin: 0 auto; padding: clamp(30px, 6vw, 72px) 18px 90px; display: grid; gap: 18px; }
 .atlas .lead { max-width: 62ch; }
 .plates { list-style: none; margin: 26px 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 430px), 1fr)); gap: 46px 34px; }

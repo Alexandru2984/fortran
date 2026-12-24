@@ -8,6 +8,7 @@ import concurrent.futures as cf
 import json
 import os
 import pathlib
+import re
 import signal
 import socket
 import struct
@@ -22,6 +23,7 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 BINARY = os.environ.get("SERVER", str(ROOT / "build" / "fortran_server"))
 failures = []
 passed = 0
+shared = {}                                     # what the restart test looks for
 
 
 def check(ok, what):
@@ -337,6 +339,55 @@ def daily():
     again = json.loads(v.post("/api/daily/guess", lat=g["lat"][-1], lon=g["lon"][-1])[2])
     check(again["counted"] == 0 and again["km"] < 60 and again["guesses"] == g["guesses"], "second guess is not counted")
     check(v.get("/api/daily/frame", n=21, key=g["key"])[0] == 200, "future opens after the guess")
+    # The board: the first forecast of each visitor, best first, ten places, names only by number.
+    lat, lon = g["lat"][-1], g["lon"][-1]
+    ranks = []
+    for k in range(12):
+        ranks.append(json.loads(Visitor(f"198.51.103.{k}").post("/api/daily/guess", lat=max(-89, lat - 12 + k), lon=lon, name=k)[2]))
+    top = json.loads(v.get("/api/daily")[2])["top"]
+    km = [t["km"] for t in top]
+    check(len(top) == 10 and km == sorted(km) and km[0] == ranks[11]["km"], f"board is sorted: {km}")
+    check([r["rank"] for r in ranks[1:]] == [1] * 11 and ranks[11]["name"] == "Able Cumulus" == top[0]["name"], "rank and name")
+    check(again["rank"] == 0 and again["km"] not in km[:1], "a repeated guess stays off the board")
+    for bad in ("-1", "2304", "Bob", "1.5", "%3Cb%3E"):
+        check(Visitor("198.51.104.1").post("/api/daily/guess", lat=1, lon=1, name=bad)[0] == 400, "name must be a number: " + bad)
+    shared["top"] = top
+
+
+def sharing():
+    a = Visitor("198.51.105.1")
+    a.new("typhoon", 11)
+    a.post("/api/world/step", n=6)
+    a.post("/api/world/brush", tool="raise", lat=40, lon=-40, radius=1500)
+    s, _, b = a.post("/api/share")
+    card = json.loads(b)
+    check(s == 200 and re.fullmatch(r"[0-9a-f]{12}", card["id"]) and card["path"] == "/p/" + card["id"], "share")
+    own = a.post("/api/world/step", n=12, field="temp")[2]
+    copies = []
+    for k in (2, 3):
+        c = Visitor(f"198.51.105.{k}")
+        c.new("card&id=" + card["id"])
+        copies.append(c.post("/api/world/step", n=12, field="temp")[2])
+    check(copies[0] == copies[1] == own, "every copy of a shared planet has the same future")
+    s, h, page = a.get(card["path"])
+    page = page.decode()
+    check(s == 200 and h["content-type"].startswith("text/html") and "unsafe" not in h["content-security-policy"], "card page")
+    check(f'/api/card.png?id={card["id"]}"' in page and f'href="/?card={card["id"]}"' in page and "Typhoon season" in page
+          and "noindex" in page and ", ," not in page and page.count("<h1>") == 1, "card page content")
+    s, h, b = a.get("/api/card.png", id=card["id"])
+    check(s == 200 and b[:8] == b"\x89PNG\r\n\x1a\n" and h["cache-control"].startswith("public"), "card chart")
+    for bad in ("", "0" * 12, card["id"][:-1], card["id"] + "0", "card-0001", "..%2flive", "*" * 12):
+        s, h, b = a.get("/p/" + bad)
+        check(s == 404 and h["content-type"].startswith("text/html") and b"is gone" in b, "unknown card page: " + bad)
+        check(a.get("/api/card.png", id=bad)[0] == 404, "unknown card chart: " + bad)
+        check(a.ask("POST", "/api/world", world="none", scenario="card", id=bad)[0] == 404, "unknown card: " + bad)
+    check(a.get("/p/../../etc/passwd")[0] == 404 and a.ask("POST", card["path"])[0] == 405, "card routes")
+    check(a.ask("POST", "/api/share", world=False)[0] == 403 and a.get("/api/share")[0] == 405, "sharing needs POST and the header")
+    check(a.ask("POST", "/api/share", world="0" * 32)[0] == 410, "an unknown planet cannot be shared")
+    p = Visitor("198.51.105.4")
+    codes = [p.post("/api/share")[0] for _ in range(11)]
+    check(codes == [200] * 10 + [429], f"ten cards a day, also of the public planet: {codes}")
+    shared["card"] = card
 
 
 def protocol():
@@ -424,6 +475,16 @@ def restart(p, state):
     out = p.communicate(timeout=20)[0]
     check(p.returncode == 0 and "stopped" in out and time.time() - t < 8, f"clean stop ({p.returncode}, {out[-300:]!r})")
     q = start(state)
+    v = Visitor("198.51.100.15")
+    check(v.get(shared["card"]["path"])[0] == 200, "shared planets survive a restart")
+    for _ in range(300):
+        s, _, d = v.get("/api/daily")
+        if s == 200:
+            break
+        time.sleep(0.1)
+    check(json.loads(d).get("top") == shared["top"], "the board survives a restart")
+    g = json.loads(Visitor("198.51.103.3").post("/api/daily/guess", lat=10, lon=10)[2])
+    check(g["counted"] == 0, "a restart does not give a second try")
     after = json.loads(Visitor("198.51.100.14").get("/api/health")[2])["live_tick"]
     check(before <= after <= before + 10 and after > 0, f"public planet persists ({before}, {after})")
     q.send_signal(signal.SIGTERM)
@@ -440,7 +501,7 @@ def main():
     with tempfile.TemporaryDirectory() as state:
         p = start(state)
         try:
-            groups = (exhaustion, reads, images, planets, scenarios, forecast, daily, protocol)
+            groups = (exhaustion, reads, images, planets, scenarios, forecast, daily, sharing, protocol)
             with cf.ThreadPoolExecutor(4) as pool:
                 for g, job in [(g, pool.submit(g)) for g in groups]:
                     try:

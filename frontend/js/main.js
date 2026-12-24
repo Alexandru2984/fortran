@@ -251,9 +251,20 @@ export async function begin(scenario, seed) {
   show('own');
 }
 
+/** A planet somebody shared, from the moment it was shared. */
+async function openCard(card) {
+  const r = await net.postJson('world', { scenario: 'card', id: card }, { shared: true });
+  net.setWorld(r.world);
+  app.recipe = { card };
+  address();
+  show('own');
+  notice('This is your own copy of the shared planet. Its future is up to you.');
+}
+
+/** The address bar names the start of the planet; the tab remembers which start its planet had. */
 function address() {
-  const q = new URLSearchParams();
-  if (app.recipe) { q.set('scenario', app.recipe.scenario); q.set('seed', app.recipe.seed); }
+  const q = new URLSearchParams(app.recipe || {});
+  sessionStorage.setItem('recipe', JSON.stringify(app.recipe));
   if (app.field !== 'synoptic') q.set('field', app.field);
   const s = q.toString();
   history.replaceState(null, '', `/${s ? `?${s}` : ''}`);
@@ -502,13 +513,28 @@ async function start() {
   app.coast = unpackCoast(coast);
   app.catalogue = catalogue;
   panels.ready();
-  const wanted = q.get('scenario');
+  const scenario = q.get('scenario');
   const seed = /^\d{1,9}$/.test(q.get('seed') || '') ? Number(q.get('seed')) : undefined;
-  if (net.hasWorld()) {
-    app.recipe = wanted ? { scenario: wanted, seed } : null;
+  let asked = null;
+  if (q.has('card')) asked = { card: q.get('card') };
+  else if (catalogue.scenarios.some((s) => s.key === scenario)) asked = { scenario, seed };
+  let had = null;
+  try { had = JSON.parse(sessionStorage.getItem('recipe')); } catch { /* not ours */ }
+  // A reload keeps the planet of this tab; a link to another one starts that one.
+  if (net.hasWorld() && (!asked || (had && ['card', 'scenario', 'seed'].every((k) => had[k] === asked[k])))) {
+    app.recipe = had;
+    address();
     show('own');
-  } else if (catalogue.scenarios.some((s) => s.key === wanted)) await begin(wanted, seed);
-  else show('live');
+  } else {
+    try {
+      if (asked?.card) await openCard(asked.card);
+      else if (asked) await begin(scenario, seed);
+      else show('live');
+    } catch (e) {
+      leave();
+      failure(e);
+    }
+  }
   if (location.hash === '#challenge') panels.open('challenge');
   requestAnimationFrame(draw);
 }

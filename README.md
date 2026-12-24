@@ -18,7 +18,9 @@ without a build step.
   balloons and a butterfly; rotation, sunlight, carbon dioxide, season and storminess.
 - **Reading the weather:** contours, fronts, named storms with tracks, place reports with a recorder,
   ensemble forecasts, energy spectrum and budget, wind-aware flight routes, and a shipping forecast.
-- **A daily challenge:** say where a storm will be in three days. Everybody gets the same one.
+- **A daily challenge:** say where a storm will be in three days. Everybody gets the same one, and the ten best
+  forecasts of the day make the board.
+- **Shared moments:** a link to a planet exactly as it is now. Everybody who opens it gets a copy with the same future.
 - **Charts and films** drawn by the server, and an [open HTTP API](https://fortran.micutu.com/developers).
 
 ## The model
@@ -51,7 +53,7 @@ build/render jupiter vort 48 1200 jupiter.png     # draw a chart; .gif makes a f
 | `FORTRAN_PORT` | `8080` | Port |
 | `FORTRAN_WORKERS` | half the cores, 2 to 6 | Compute threads |
 | `FORTRAN_BUDGET` | `12` | Seconds of computing a visitor can save up |
-| `FORTRAN_STATE` | `$STATE_DIRECTORY` | Directory that keeps the public planet across restarts; empty turns it off |
+| `FORTRAN_STATE` | `$STATE_DIRECTORY` | Directory that keeps the public planet, the board and shared planets (up to 0.5 GB); empty turns this off |
 | `FORTRAN_STATIC` | empty | Serve the site from this directory (for development) |
 | `FORTRAN_LIBRARY` | `data/scenarios.bin` | Scenario file |
 
@@ -60,7 +62,7 @@ build/render jupiter vort 48 1200 jupiter.png     # draw a chart; .gif makes a f
 | Path | Content |
 | --- | --- |
 | `src/engine/` | Spectral transforms, dynamical core, planet physics, scenarios, analysis, charts, bulletin |
-| `src/server/` | POSIX bindings, HTTP parser, event loop, sessions and budgets, API |
+| `src/server/` | POSIX bindings, HTTP parser, event loop, sessions and budgets, shared planets, API |
 | `src/tools/`, `tools/` | Scenario spin-up, chart renderer, generator of the coast and relief tables |
 | `frontend/` | The site: pages, styles, ES modules, fonts, images |
 | `tests/` | Unit, dynamics, planet and HTTP suites, site checks |

@@ -17,6 +17,7 @@ module service
   use textbuf
   use frames
   use bulletin
+  use postcards
   use posix, only: monotonic, wall_clock, random_token, rename_file
   implicit none
   private
@@ -52,6 +53,18 @@ module service
   real(dp) :: chart_made = -1.0e9_dp
 
   integer, parameter, public :: DAILY_PAST = 9, DAILY_ALL = 21       !< six-hourly frames: 48 h + 72 h
+  integer, parameter, public :: N_TOP = 10
+  type, public :: score
+    integer :: name = 0                        !< number of a player name
+    real(dp) :: km = 0
+  end type score
+  type, public :: results
+    character(10) :: date = ''
+    character(11) :: storm = ''
+    integer :: guesses = 0, n = 0
+    type(score) :: top(N_TOP)
+  end type results
+
   type, public :: challenge
     character(10) :: date = ''
     logical :: ready = .false.
@@ -61,6 +74,9 @@ module service
     real(dp) :: persist_km = 0
     integer :: guesses = 0, histogram(30) = 0                       !< errors in bins of 100 km
     type(text) :: frame(DAILY_ALL)
+    integer :: n = 0
+    type(score) :: top(N_TOP)                  !< best forecasts of the day, best first
+    type(results) :: previous                  !< the last day on which somebody played
   end type challenge
   type(challenge), allocatable, public :: daily
 
@@ -75,7 +91,7 @@ module service
   type(text) :: live_words
   real(dp) :: words_made = -1.0e9_dp
 
-  integer(i8) :: guessed(4096) = 0_i8          !< hashes of visitors already counted today
+  integer(i8) :: guessed(4096) = 0_i8          !< hashes of visitors already counted today, forgotten the next day
   integer :: n_guessed = 0
 
   public :: service_init, budget_ok, budget_charge, world_open, world_take, world_release
@@ -93,6 +109,7 @@ contains
     call scenario_start(live, 1, seed)
     live_since = wall_clock()
     call live_load()
+    call cards_init(dir)
     live_ready = .true.
     live_saved = monotonic()
   end subroutine service_init
@@ -267,7 +284,10 @@ contains
     if (ios /= 0) return
     write (unit, iostat=ios) 'FWL1', storage_size(w) / 8, live_since, w%dyn%vor, w%dyn%div, w%dyn%phi, w%stirring, &
       w%ticks, w%rng, w%next_id, w%ta, w%ts, w%q, w%rain, w%cloud, w%ash, w%ice
-    if (ios == 0) write (unit, iostat=ios) daily%date, daily%guesses, daily%histogram
+    !$omp critical (daily_lock)
+    if (ios == 0) write (unit, iostat=ios) daily%date, daily%guesses, daily%histogram, daily%name, daily%n, &
+      daily%top, daily%previous, n_guessed, guessed(:n_guessed)
+    !$omp end critical (daily_lock)
     close (unit, iostat=ios)
     if (ios == 0) then
       if (.not. rename_file(trim(state_dir) // '/live.tmp', trim(state_dir) // '/live.bin')) &
@@ -276,7 +296,10 @@ contains
   end subroutine live_save
 
   subroutine live_load()
-    integer :: unit, ios, bytes, guesses, hist(30)
+    integer :: unit, ios, bytes, guesses, hist(30), n
+    character(11) :: storm
+    type(score) :: top(N_TOP)
+    type(results) :: previous
     integer(i8) :: since
     character(4) :: magic
     character(10) :: date
@@ -300,6 +323,15 @@ contains
         read (unit, iostat=ios) date, guesses, hist
         if (ios == 0 .and. guesses >= 0) then
           daily%date = date; daily%guesses = guesses; daily%histogram = hist
+          read (unit, iostat=ios) storm, n, top, previous        ! missing in files of the first version
+          if (ios == 0 .and. n >= 0 .and. n <= N_TOP) then
+            daily%name = storm; daily%n = n; daily%top = top; daily%previous = previous
+            read (unit, iostat=ios) n
+            if (ios == 0 .and. n >= 0 .and. n <= size(guessed)) then
+              read (unit, iostat=ios) guessed(:n)
+              if (ios == 0) n_guessed = n
+            end if
+          end if
         end if
       end if
     end if
@@ -440,9 +472,12 @@ contains
     c%key = random_token(); c%ready = .true.
     !$omp critical (daily_lock)
     if (daily%date == date) then            ! scores restored from disk
-      c%guesses = daily%guesses; c%histogram = daily%histogram
+      c%guesses = daily%guesses; c%histogram = daily%histogram; c%n = daily%n; c%top = daily%top
+      c%previous = daily%previous
     else
       n_guessed = 0
+      c%previous = daily%previous
+      if (daily%n > 0) c%previous = results(daily%date, daily%name, daily%guesses, daily%n, daily%top)
     end if
     daily = c
     !$omp end critical (daily_lock)
@@ -450,15 +485,17 @@ contains
 
   !> Distance between a guess and the truth, and the share of players it beats (percent).
   !> Only the first guess of a visitor enters the statistics.
-  subroutine daily_score(client, la, lo, km, beaten, points, counted)
+  subroutine daily_score(client, la, lo, name, km, beaten, points, counted, rank)
     character(*), intent(in) :: client
     real(dp), intent(in) :: la, lo
     real(dp), intent(out) :: km, beaten
-    integer, intent(out) :: points
+    integer, intent(in) :: name
+    integer, intent(out) :: points, rank              !< place among the best, or 0
     logical, intent(out) :: counted
     type(world), allocatable :: w
     integer(i8) :: h
     integer :: b
+    rank = 0
     allocate (w)
     !$omp critical (daily_lock)
     h = seed_from_text(daily%date // client)
@@ -470,6 +507,13 @@ contains
     if (counted) then
       n_guessed = n_guessed + 1; guessed(n_guessed) = h
       daily%guesses = daily%guesses + 1; daily%histogram(b) = daily%histogram(b) + 1
+      b = 1 + count(daily%top(:daily%n)%km <= km)
+      if (b <= N_TOP) then
+        rank = b
+        daily%n = min(N_TOP, daily%n + 1)
+        daily%top(b + 1:daily%n) = daily%top(b:daily%n - 1)
+        daily%top(b) = score(name, km)
+      end if
     end if
     !$omp end critical (daily_lock)
     points = nint(100.0_dp * exp(-km / 1100.0_dp))

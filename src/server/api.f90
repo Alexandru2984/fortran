@@ -16,6 +16,8 @@ module api
   use http
   use frames
   use service
+  use names
+  use postcards
   use static
   use posix, only: monotonic, wall_clock
   implicit none
@@ -64,7 +66,7 @@ contains
       call fail(p, 405, 'method', 'Use GET or POST.')
       return
     end if
-    if (r%path(1:5) /= '/api/') then
+    if (r%path(1:5) /= '/api/' .and. r%path(1:3) /= '/p/') then
       call site(r, p, get)
       return
     end if
@@ -89,6 +91,8 @@ contains
     case ('/api/bulletin');       if (allowed(get)) call bulletin_route()
     case ('/api/chart.png');      if (allowed(get)) call chart_route()
     case ('/api/daily');          if (allowed(get)) call daily_route()
+    case ('/api/card.png');       if (allowed(get)) call card_chart_route()
+    case ('/api/share');          if (allowed(post)) call share_route()
     case ('/api/daily/frame');    if (allowed(get)) call daily_frame_route()
     case ('/api/daily/guess');    if (allowed(post)) call daily_guess_route()
     case ('/api/forecast');       if (allowed(post)) call forecast_route()
@@ -100,7 +104,12 @@ contains
     case ('/api/world/pin');      if (allowed(post)) call pin_route()
     case ('/api/world/balloon');  if (allowed(post)) call balloon_route()
     case ('/api/world/butterfly'); if (allowed(post)) call butterfly_route()
-    case default;                 call fail(p, 404, 'route', 'No such endpoint.')
+    case default
+      if (r%path(1:3) == '/p/') then
+        if (allowed(get)) call card_page_route()
+      else
+        call fail(p, 404, 'route', 'No such endpoint.')
+      end if
     end select
     call budget_charge(client, monotonic() - t0)
     if (p%body%overflow) call fail(p, 500, 'overflow', 'The answer did not fit its buffer.')
@@ -219,9 +228,17 @@ contains
       character(32) :: token
       integer :: s, k, seed
       logical :: ok
+      type(world), allocatable :: w
       name = param(r, 'scenario'); ok = .true.
       s = 0
-      if (name /= 'live') then
+      if (name == 'card') then
+        allocate (w)
+        call card_load(param(r, 'id'), w, ok)
+        if (.not. ok) then
+          call fail(p, 404, 'card', 'This shared planet is no longer kept.')
+          return
+        end if
+      else if (name /= 'live') then
         s = scenario_index(trim(name))
         if (s == 0) then
           call bad('scenario'); return
@@ -237,7 +254,9 @@ contains
         call fail(p, 503, 'full', 'All private planets are in use. Try again in a minute.')
         return
       end if
-      if (s == 0) then
+      if (allocated(w)) then
+        pool(k)%w = w
+      else if (s == 0) then
         call live_copy(pool(k)%w)
       else
         call scenario_start(pool(k)%w, s, int(seed, i8))
@@ -247,6 +266,55 @@ contains
       call p%body%put('{'); call p%body%kv_str('world', token); call p%body%kv_str('scenario', trim(name))
       call p%body%kv_int('seed', seed); call p%body%put('}')
     end subroutine world_route
+
+    !> Keep the planet as it is now, for others to open.
+    subroutine share_route()
+      type(world), allocatable :: w
+      character(CARD_LEN) :: id
+      integer :: outcome
+      allocate (w)
+      if (.not. borrowed(w)) return
+      call card_save(client, w, id, outcome)
+      select case (outcome)
+      case (CARD_OK)
+        call p%body%reset(200)
+        call p%body%put('{'); call p%body%kv_str('id', id); call p%body%kv_str('path', '/p/' // id); call p%body%put('}')
+      case (CARD_LIMIT); call fail(p, 429, 'cards', 'You can share ten planets a day. Try again tomorrow.')
+      case (CARD_FULL);  call fail(p, 503, 'full', 'There is no room for another shared planet. Try again tomorrow.')
+      case default;      call fail(p, 503, 'storage', 'This planet could not be stored.')
+      end select
+    end subroutine share_route
+
+    subroutine card_page_route()
+      type(world), allocatable :: w
+      logical :: ok
+      allocate (w)
+      call card_load(trim(r%path(4:)), w, ok)
+      if (ok) then
+        call card_page(w, trim(r%path(4:)), p%body)
+      else
+        call gone_page(p%body)
+        p%status = 404
+      end if
+      p%ctype = 'text/html; charset=utf-8'; p%page = .true.
+    end subroutine card_page_route
+
+    subroutine card_chart_route()
+      type(world), allocatable :: w
+      type(canvas) :: c
+      type(bytes) :: b
+      logical :: ok
+      allocate (w)
+      call card_load(param(r, 'id'), w, ok)
+      if (.not. ok) then
+        call fail(p, 404, 'card', 'This shared planet is no longer kept.')
+        return
+      end if
+      call draw_chart(w, c, 1200, field_index('synoptic'), .false.)
+      call png_encode(c, b)
+      call put_bytes(b)
+      p%ctype = 'image/png'; p%cache = 'public, max-age=86400'            ! a card never changes
+    end subroutine card_chart_route
 
     subroutine step_route()
       integer :: f, k, n, i
@@ -554,10 +622,29 @@ contains
         call p%body%kv_int('guesses', daily%guesses)
         call p%body%key('lat'); call p%body%nums(daily%tlat(:DAILY_PAST), 1)
         call p%body%key('lon'); call p%body%nums(daily%tlon(:DAILY_PAST), 1)
+        call put_top(daily%n, daily%top)
+        if (daily%previous%n > 0) then
+          call p%body%key('previous'); call p%body%put('{'); call p%body%kv_str('date', daily%previous%date)
+          call p%body%kv_str('storm', trim(daily%previous%storm)); call p%body%kv_int('guesses', daily%previous%guesses)
+          call put_top(daily%previous%n, daily%previous%top); call p%body%put('}')
+        end if
         call p%body%put('}')
       end if
       !$omp end critical (daily_lock)
     end subroutine daily_route
+
+    subroutine put_top(n, top)
+      integer, intent(in) :: n
+      type(score), intent(in) :: top(:)
+      integer :: k
+      call p%body%key('top'); call p%body%put('[')
+      do k = 1, n
+        if (k > 1) call p%body%put(',')
+        call p%body%put('{'); call p%body%kv_str('name', player_name(top(k)%name)); call p%body%kv_num('km', top(k)%km, 0)
+        call p%body%put('}')
+      end do
+      call p%body%put(']')
+    end subroutine put_top
 
     subroutine daily_frame_route()
       integer :: n
@@ -581,22 +668,29 @@ contains
 
     subroutine daily_guess_route()
       real(dp) :: la, lo, km, beaten
-      integer :: points
-      logical :: counted, ready
+      integer :: points, name, rank
+      logical :: counted, ready, ok
       if (.not. place(la, lo)) return
+      ok = .true.
+      name = int(modulo(int(1.0e6_dp * mod(monotonic(), 1000.0_dp), i8), int(N_NAMES, i8)))
+      call param_int(r, 'name', name, 0, N_NAMES - 1, ok)
+      if (.not. ok) then
+        call bad('name'); return
+      end if
       !$omp critical (daily_lock)
       ready = daily%ready
       !$omp end critical (daily_lock)
       if (.not. ready) then
         call fail(p, 503, 'preparing', 'Today''s challenge is being computed.'); return
       end if
-      call daily_score(client, la, lo, km, beaten, points, counted)
+      call daily_score(client, la, lo, name, km, beaten, points, counted, rank)
       call p%body%reset(4000)
       !$omp critical (daily_lock)
       call p%body%put('{'); call p%body%kv_str('date', daily%date); call p%body%kv_num('km', km, 0)
       call p%body%kv_int('points', points); call p%body%kv_num('beaten', beaten, 0)
       call p%body%kv_num('persistence_km', daily%persist_km, 0); call p%body%kv_int('guesses', daily%guesses)
       call p%body%kv_int('counted', merge(1, 0, counted)); call p%body%kv_str('key', daily%key)
+      call p%body%kv_str('name', player_name(name)); call p%body%kv_int('rank', rank); call put_top(daily%n, daily%top)
       call p%body%kv_int('frames', DAILY_ALL)
       call p%body%key('histogram'); call p%body%nums(real(daily%histogram, dp), 0)
       call p%body%key('lat'); call p%body%nums(daily%tlat, 1); call p%body%key('lon'); call p%body%nums(daily%tlon, 1)

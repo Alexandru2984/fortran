@@ -63,7 +63,7 @@ export class Panels {
     }
     $('save-chart').addEventListener('click', (e) => this.busy(e.currentTarget, () => this.chart()));
     $('make-film').addEventListener('click', (e) => this.busy(e.currentTarget, () => this.film()));
-    $('copy-link').addEventListener('click', () => this.link());
+    $('share-planet').addEventListener('click', (e) => this.busy(e.currentTarget, () => this.share()));
     $('forecast-go').addEventListener('click', (e) => this.busy(e.currentTarget, () => this.forecast()));
     $('read-aloud').addEventListener('click', () => this.speak());
     $('twin-off').addEventListener('click', () => this.twinOff().catch(this.failure));
@@ -113,6 +113,7 @@ export class Panels {
     this.stamp = 0;
     $('twin').hidden = true;
     $('film').replaceChildren();
+    $('shared').replaceChildren();
     $('plume').replaceChildren();
     $('flight-out').replaceChildren();
     const live = this.app.mode === 'live';
@@ -205,15 +206,23 @@ export class Panels {
       el('button', { type: 'button', onclick: () => this.save(blob, 'fortran-weather.gif') }, 'Save the film'));
   }
 
-  async link() {
-    const { recipe } = this.app;
-    const url = recipe ? `${location.origin}/?scenario=${recipe.scenario}&seed=${recipe.seed}` : `${location.origin}/`;
-    try {
-      await navigator.clipboard.writeText(url);
-      this.notice(recipe ? 'Link copied. It starts the same weather from day 0, without your changes.' : 'Link copied. It opens the public planet.');
-    } catch {
-      this.notice(url);
-    }
+  /** Store the planet as it is now and hand out the address of that moment. */
+  async share() {
+    const shared = this.app.mode === 'live';
+    const job = () => this.net.postJson('share', {}, { shared });
+    const { path } = await (shared ? job() : this.enqueue(job));
+    const url = location.origin + path;
+    const box = el('input', { type: 'text', readonly: '', value: url, 'aria-label': 'Link to this moment', onfocus: (e) => e.target.select() });
+    const copy = async () => {
+      try {
+        await navigator.clipboard.writeText(url);
+        this.notice('Link copied.');
+      } catch { box.focus(); }
+    };
+    const phone = navigator.share && matchMedia('(pointer: coarse)').matches;
+    $('shared').replaceChildren(
+      el('p', { class: 'link' }, box, el('button', { type: 'button', onclick: phone ? () => navigator.share({ url }).catch(() => {}) : copy }, phone ? 'Send' : 'Copy')),
+      el('p', { class: 'small' }, 'Whoever opens it gets a copy of the planet as it was just now. The link is kept for at least a week after the last visit.'));
   }
 
   // ---------------------------------------------------------------- place

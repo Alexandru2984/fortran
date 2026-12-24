@@ -14,7 +14,7 @@ FAST    := -fno-signed-zeros -fno-trapping-math -fassociative-math -funroll-loop
 
 MODEL   := kinds spectral shallow_water geography_data planet scenarios
 ENGINE  := $(MODEL) coast_data contours analysis textbuf raster imagefile chart bulletin
-SERVER  := posix http static frames service api
+SERVER  := posix http static names postcards frames service api
 obj      = $(1:%=$(BUILD)/%.o)
 LIBRARY := data/scenarios.bin
 JOBS    ?= 6
@@ -38,8 +38,9 @@ $(BUILD)/analysis.o: $(call obj,planet contours)
 $(BUILD)/imagefile.o: $(BUILD)/raster.o
 $(BUILD)/chart.o: $(call obj,scenarios analysis raster coast_data)
 $(BUILD)/bulletin.o: $(call obj,analysis textbuf)
-$(BUILD)/frames.o: $(call obj,chart textbuf)
-$(BUILD)/service.o: $(call obj,frames bulletin imagefile posix)
+$(BUILD)/postcards.o: $(call obj,scenarios analysis textbuf posix)
+$(BUILD)/frames.o: $(call obj,chart textbuf names)
+$(BUILD)/service.o: $(call obj,frames postcards bulletin imagefile posix)
 $(BUILD)/api.o: $(call obj,service http static)
 
 $(BUILD)/spinup: src/tools/spinup.f90 $(call obj,$(MODEL))

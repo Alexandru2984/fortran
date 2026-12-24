@@ -67,7 +67,8 @@ curl -s -H "X-World: $W" -o mars.png "$API/chart.png?field=ash"</code></pre>
       <tr><th scope="row">/api/flight</th><td>lat1, lon1, lat2, lon2</td><td>Fastest route in the current wind, compared with the shortest</td></tr>
       <tr><th scope="row">/api/bulletin</th><td></td><td>The shipping forecast</td></tr>
       <tr><th scope="row">/api/chart.png</th><td>field</td><td>A chart, 1200 by 625 pixels</td></tr>
-      <tr><th scope="row">/api/daily</th><td></td><td>Today's challenge and the track of the storm so far</td></tr>
+      <tr><th scope="row">/api/daily</th><td></td><td>Today's challenge, the track of the storm so far and the best forecasts</td></tr>
+      <tr><th scope="row">/api/card.png</th><td>id</td><td>The chart of a shared planet</td></tr>
       <tr><th scope="row">/api/health</th><td></td><td>Whether the server is up, and how many private planets are in use</td></tr>
     </tbody>
   </table></div>
@@ -77,7 +78,8 @@ curl -s -H "X-World: $W" -o mars.png "$API/chart.png?field=ash"</code></pre>
   <div class="scroll"><table class="api">
     <thead><tr><th scope="col">POST</th><th scope="col">Parameters</th><th scope="col">Effect</th></tr></thead>
     <tbody>
-      <tr><th scope="row">/api/world</th><td>scenario, seed</td><td>Starts a planet. The scenario <code>live</code> copies the public one. The same seed gives the same weather</td></tr>
+      <tr><th scope="row">/api/world</th><td>scenario, seed</td><td>Starts a planet. The scenario <code>live</code> copies the public one, <code>card</code> with an <code>id</code> a shared one. The same seed gives the same weather</td></tr>
+      <tr><th scope="row">/api/share</th><td></td><td>Stores the planet as it is and returns the path of its page. Ten a day for each visitor, kept for at least a week after the last visit</td></tr>
       <tr><th scope="row">/api/world/step</th><td>n (1 to 24), field</td><td>Moves time forward and returns a frame</td></tr>
       <tr><th scope="row">/api/world/brush</th><td>tool, lat, lon, radius (km), strength (0 to 1), field</td><td>Applies a tool and returns a frame</td></tr>
       <tr><th scope="row">/api/world/dials</th><td>rotation, sun, co2, decl, storminess</td><td>Sets the dials you name and leaves the others</td></tr>

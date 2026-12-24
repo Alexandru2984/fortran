@@ -13,6 +13,7 @@ module frames
   use analysis
   use chart
   use textbuf
+  use names
   implicit none
   private
 
@@ -263,7 +264,21 @@ contains
       call o%put('{'); call o%kv_str('icao', STATIONS(k)%icao); call o%kv_str('name', STATIONS(k)%name)
       call o%kv_num('lat', STATIONS(k)%lat, 2); call o%kv_num('lon', STATIONS(k)%lon, 2); call o%put('}')
     end do
-    call o%put(']}')
+    call o%put(']'); call o%key('names'); call o%put('[')
+    call words(FIRST); call o%put(','); call words(SECOND); call o%put(']}')
+
+  contains
+
+    subroutine words(list)
+      character(*), intent(in) :: list(:)
+      integer :: j
+      call o%put('[')
+      do j = 1, size(list)
+        if (j > 1) call o%put(',')
+        call o%put('"' // trim(list(j)) // '"')
+      end do
+      call o%put(']')
+    end subroutine words
   end subroutine build_catalogue
 
   subroutine put_report(o, w, la, lo)

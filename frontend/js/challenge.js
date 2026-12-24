@@ -22,6 +22,7 @@ export class Challenge {
       this.show(this.net.hasWorld() ? 'own' : 'live');
     };
     $('guess-send').addEventListener('click', (e) => this.panels.busy(e.currentTarget, () => this.send()));
+    $('player-next').addEventListener('click', () => this.rename(Math.floor(Math.random() * this.app.catalogue.names[0].length ** 2)));
     $('replay').addEventListener('click', () => this.enter().catch((e) => this.fail(e)));
   }
 
@@ -32,14 +33,28 @@ export class Challenge {
     } else this.failure(e);
   }
 
+  /** Names are two words from lists the server knows; only their number is sent. */
+  rename(k) {
+    const [first, second] = this.app.catalogue.names;
+    this.player = Number.isInteger(k) && k >= 0 && k < first.length * second.length ? k : Math.floor(Math.random() * first.length * second.length);
+    this.name = `${first[Math.floor(this.player / second.length)]} ${second[this.player % second.length]}`;
+    $('player-name').textContent = this.name;
+    try { localStorage.setItem('player', this.player); } catch { /* private mode */ }
+  }
+
   async enter() {
     const run = ++this.run;
+    let saved = null;
+    try { saved = localStorage.getItem('player'); } catch { /* private mode */ }
+    if (this.name === undefined) this.rename(saved === null ? -1 : Number(saved));
     if (this.app.mode !== 'challenge') this.show('challenge');
     this.guess = null;
     this.result = null;
     $('guess-send').disabled = true;
     $('guess-send').hidden = false;
     $('result').hidden = true;
+    $('result-plot').replaceChildren();
+    $('player').hidden = false;
     const d = await this.net.getJson('daily', {}, { shared: true });
     if (run !== this.run) return;
     this.day = d;
@@ -47,6 +62,7 @@ export class Challenge {
     $('challenge-date').textContent = new Date(`${d.date}T12:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
     $('challenge-text').textContent = `Low ${d.storm} has been on the map for two days. Watch how it moved, then tap where its centre will be in three days.`;
     this.stats();
+    this.boards(d.top);
     const frames = await this.fetch(1, d.frames);
     if (run !== this.run) return;
     this.frames = frames;
@@ -116,7 +132,7 @@ export class Challenge {
   async send() {
     if (!this.guess) return;
     const run = ++this.run;
-    const r = await this.net.postJson('daily/guess', { lat: this.guess[0].toFixed(2), lon: this.guess[1].toFixed(2) }, { shared: true });
+    const r = await this.net.postJson('daily/guess', { lat: this.guess[0].toFixed(2), lon: this.guess[1].toFixed(2), name: this.player }, { shared: true });
     if (r.date !== this.day.date) {
       this.notice('A new day has started, and with it a new storm.');
       await this.enter();
@@ -124,10 +140,11 @@ export class Challenge {
     }
     this.result = r;
     $('guess-send').hidden = true;
+    $('player').hidden = true;
     const all = load();
     const first = !all[r.date];
     if (first) {
-      all[r.date] = { km: r.km, points: r.points };
+      all[r.date] = { km: r.km, points: r.points, name: r.name };
       try { localStorage.setItem('challenge', JSON.stringify(all)); } catch { /* private mode */ }
     }
     $('challenge-text').textContent = 'This is what happened.';
@@ -145,11 +162,14 @@ export class Challenge {
       beat ? `You beat the simplest forecast, "it will keep going as before", which misses by ${r.persistence_km.toLocaleString('en-GB')} km.`
         : `The simplest forecast, "it will keep going as before", misses by only ${r.persistence_km.toLocaleString('en-GB')} km.`];
     if (r.guesses > 4) lines.push(`Better than ${r.beaten}% of today’s ${r.guesses} forecasts.`);
-    if (!first) lines.push('Only your first try of the day counts.');
+    if (r.rank) lines.push(`That is number ${r.rank} of the day.`);
+    if (!r.counted) lines.push('Only the first forecast of the day from your network counts.');
     $('result-text').textContent = lines.join(' ');
-    const top = Math.max(12, r.histogram.reduce((m, v, i) => (v ? i + 1 : m), 0));
-    $('result-plot').replaceChildren(r.guesses > 4 ? bars({ title: 'Everybody’s error today', unit: 'forecasts',
-      rows: r.histogram.slice(0, top).map((v, i) => ({ name: `${i * 100}–${(i + 1) * 100} km`, value: v })), mark: Math.min(top - 1, Math.floor(r.km / 100)) }) : '');
+    // At most a dozen bars, each as wide as needed.
+    const width = Math.ceil(Math.max(12, r.histogram.reduce((m, v, i) => (v ? i + 1 : m), 0)) / 12);
+    const rows = Array.from({ length: Math.ceil(r.histogram.length / width) }, (_, i) => ({
+      name: `${i * width * 100}–${(i + 1) * width * 100} km`, value: r.histogram.slice(i * width, (i + 1) * width).reduce((a, b) => a + b, 0) })).slice(0, 12);
+    $('result-plot').replaceChildren(r.guesses > 4 ? bars({ title: 'Everybody’s error today', unit: 'forecasts', rows, mark: Math.min(rows.length - 1, Math.floor(r.km / 100 / width)) }) : '');
     $('result-share').onclick = async () => {
       const text = `Fortran Weather, ${r.date}: my 72-hour forecast for low ${this.day.storm} was ${Math.round(r.km)} km off (${r.points}/100). ${location.origin}/#challenge`;
       if (navigator.share && matchMedia('(pointer: coarse)').matches) await navigator.share({ text }).catch(() => {});
@@ -158,6 +178,26 @@ export class Challenge {
       }
     };
     this.stats();
+    this.boards(r.top);
+  }
+
+  /** The best forecasts of today and of the last day before. */
+  boards(today) {
+    const mine = load();
+    const table = (title, date, top) => {
+      const me = mine[date] || {};
+      return el('section', {}, el('h3', {}, title), el('ol', { class: 'board' }, ...top.map((t) => el('li',
+        t.name === me.name && t.km === Math.round(me.km) ? { class: 'me' } : {},
+        el('span', {}, t.name), el('span', { class: 'num' }, `${t.km.toLocaleString('en-GB')} km`)))));
+    };
+    const { date, previous } = this.day;
+    const out = [];
+    if (today.length) out.push(table('Best forecasts today', date, today));
+    if (previous) {
+      const day = new Date(`${previous.date}T12:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'long' });
+      out.push(table(`Best on ${day}, low ${previous.storm}`, previous.date, previous.top));
+    }
+    $('boards').replaceChildren(...out);
   }
 
   stats() {
