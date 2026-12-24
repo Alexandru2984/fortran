@@ -163,10 +163,10 @@ for source in (ROOT.parent / "src").glob("*/*.f90"):
         body = re.search(rf"function {name}\(.*?end function {name}\b", code, re.S).group(0)
         check(not re.search(rf"character\(:\)[^\n]*:: [^\n]*\b{result}\b", body), f"{source.name}: {name}() returns text of deferred length")
 
-# nginx lets other sites show the map of the widget and nothing else.
+# nginx lets other sites show the map of the widget and nothing else, and keeps the bot check out of it.
 conf = (ROOT.parent / "deploy" / "nginx.conf").read_text()
 rules = re.findall(r"^map \$uri \$fortran_\w+ \{\n    default (.+);\n    ~(\S+) \"\";\n\}", conf, re.M)
-check([d for d, _ in rules] == ["DENY", "\"; frame-ancestors 'none'\""], "nginx.conf: pages are not shown in frames by default")
+check([d for d, _ in rules] == ["DENY", "\"; frame-ancestors 'none'\"", "\" 'nonce-$request_id'\""], "nginx.conf: pages are not shown in frames by default")
 for _, exempt in rules:
     check({n for n in pages if re.search(exempt, f"/{n}.html")} == {"embed", "ro/embed"}, f"nginx.conf: {exempt} is for the widget only")
 
