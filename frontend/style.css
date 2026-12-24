@@ -1,5 +1,7 @@
 /* A printed sea chart by day, a ship's chart display by night. */
 @font-face { font-family: Archivo; src: url(/fonts/archivo.woff2) format("woff2"); font-weight: 100 900; font-stretch: 62% 125%; font-display: swap; }
+/* The Romanian letters missing above. Browsers fetch this file only for pages that use them. */
+@font-face { font-family: Archivo; src: url(/fonts/archivo-ro.woff2) format("woff2"); font-weight: 100 900; font-stretch: 62% 125%; font-display: swap; unicode-range: U+102-103, U+218-21B; }
 @font-face { font-family: "B612 Mono"; src: url(/fonts/b612mono.woff2) format("woff2"); font-display: swap; }
 
 :root {
@@ -58,7 +60,7 @@ button.quiet:hover:not(:disabled) { background: none; color: var(--accent); }
 .board { list-style: none; counter-reset: place; padding: 0; margin: 6px 0 0; }
 .board li { counter-increment: place; display: grid; grid-template-columns: 1.8em 1fr auto; padding: 5px 0; border-bottom: 1px solid var(--rule); }
 .board li::before { content: counter(place); color: var(--soft); font-variant-numeric: tabular-nums; }
-.board .me { font-weight: 700; } .board .me span:first-child::after { content: ' (you)'; color: var(--accent); }
+.board .me { font-weight: 700; } .board .me span:first-child::after { content: ' (you)'; color: var(--accent); } :lang(ro) .board .me span:first-child::after { content: ' (tu)'; }
 
 /* ---------- header ---------- */
 .top { display: flex; align-items: baseline; justify-content: space-between; gap: 20px; padding: 10px 16px; border-bottom: 1px solid var(--ink); }
@@ -233,7 +235,8 @@ th:first-child { text-align: left; padding-left: 0; } thead th { color: var(--so
   .tabs button { min-height: 44px; font-size: 13.5px; }
   button { min-height: 40px; }
 }
-@media (max-width: 520px) { .top { gap: 10px; } .top nav a:last-child { display: none; } .top nav { gap: 11px; font-size: 13px; } .brand { font-size: 16px; } }
+@media (max-width: 520px) { .top { gap: 10px; } .top .extra { display: none; } .top nav { gap: 11px; font-size: 13px; } .brand { font-size: 16px; } }
+@media (max-width: 380px) { .top { flex-wrap: wrap; gap: 2px 8px; } .top nav { gap: 8px; font-size: 12.5px; } .brand { font-size: 14.5px; } }
 @media (max-height: 520px) and (max-width: 899px) { .chartroom { position: static; grid-template-rows: 78dvh auto; } }
 @media (prefers-reduced-motion: reduce) { *, ::before, ::after { animation: none !important; transition: none !important; } }
 

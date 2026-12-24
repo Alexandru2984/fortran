@@ -1,5 +1,7 @@
 // Talks to the Fortran server and decodes its binary frames.
 
+import { tr } from './lang.js';
+
 export class ApiError extends Error {
   constructor(status, code, message, retry) {
     super(message);
@@ -45,12 +47,12 @@ async function once(method, path, params, { shared = false } = {}) {
   try {
     r = await fetch(`/api/${path}${method === 'GET' && q ? `?${q}` : ''}`, init);
   } catch {
-    throw new ApiError(0, 'network', 'The server cannot be reached.', true);
+    throw new ApiError(0, 'network', tr('The server cannot be reached.'), true);
   }
   if (!r.ok) {
     let e = {};
     try { e = await r.json(); } catch { /* not ours: a proxy page */ }
-    throw new ApiError(r.status, e.error || 'http', e.message || `The server answered ${r.status}.`,
+    throw new ApiError(r.status, e.error || 'http', e.message ? tr(e.message) : tr('The server answered {0}.', r.status),
       r.status === 429 || r.status >= 500);
   }
   return r;
@@ -65,7 +67,7 @@ export const postBlob = async (path, params, o) => (await request('POST', path, 
 
 export function decode(buf) {
   const view = new DataView(buf);
-  if (view.getUint32(0, false) !== 0x46575831) throw new ApiError(0, 'format', 'Unexpected answer from the server.', false);
+  if (view.getUint32(0, false) !== 0x46575831) throw new ApiError(0, 'format', tr('Unexpected answer from the server.'), false);
   const n = view.getInt32(4, true);
   const meta = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 8, n)));
   const cells = (meta.nlon || 128) * (meta.nlat || 64);

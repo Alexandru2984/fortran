@@ -1,0 +1,270 @@
+<!DOCTYPE html>
+<html lang="ro">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Fortran Weather: vremea unei planete întregi, pe care o poți schimba</title>
+<meta name="description" content="Un model meteo scris în Fortran simulează o planetă, în direct. Pornește o furtună, ridică un munte, oprește rotația și vezi ce face vremea. Gratuit, fără cont.">
+<link rel="canonical" href="https://fortran.micutu.com/ro/">
+<link rel="alternate" hreflang="en" href="https://fortran.micutu.com/">
+<link rel="alternate" hreflang="ro" href="https://fortran.micutu.com/ro/">
+<link rel="alternate" hreflang="x-default" href="https://fortran.micutu.com/">
+<meta name="theme-color" content="#f3f5f1">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/img/icon-180.png">
+<link rel="manifest" href="/ro/manifest.json">
+<link rel="preload" href="/fonts/archivo.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/fonts/archivo-ro.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/style.css?v=2">
+<script type="module" src="/js/ro.js"></script>
+<script type="module" src="/js/main.js"></script>
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Fortran Weather">
+<meta property="og:locale" content="ro_RO">
+<meta property="og:locale:alternate" content="en_GB">
+<meta property="og:url" content="https://fortran.micutu.com/ro/">
+<meta property="og:title" content="Fortran Weather: vremea unei planete întregi, pe care o poți schimba">
+<meta property="og:description" content="Pornește o furtună, ridică un munte, oprește rotația și vezi ce face vremea. Harta arată planeta publică așa cum este acum.">
+<meta property="og:image" content="https://fortran.micutu.com/api/chart.png?lang=ro">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="625">
+<meta property="og:image:alt" content="Harta meteo a planetei simulate, desenată de serverul Fortran">
+<meta name="twitter:card" content="summary_large_image">
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"WebApplication","name":"Fortran Weather","inLanguage":"ro","url":"https://fortran.micutu.com/ro/","applicationCategory":"EducationalApplication","operatingSystem":"Oricare","browserRequirements":"JavaScript și WebGL 2","isAccessibleForFree":true,"offers":{"@type":"Offer","price":"0","priceCurrency":"EUR"},"description":"Un model meteo global scris în Fortran, care merge în direct și a cărui vreme o poate schimba oricine.","author":{"@type":"Person","name":"Dragne Alexandru Mihai"},"image":"https://fortran.micutu.com/api/chart.png?lang=ro","codeRepository":"https://github.com/Alexandru2984/fortran"}
+</script>
+</head>
+<body data-mode="live" class="app">
+<svg width="0" height="0" class="sprite" aria-hidden="true">
+  <symbol id="i-jet" viewBox="0 0 24 24"><path d="M2 8h13M2 12h18M2 16h11M16 8l4 4-4 4"/></symbol>
+  <symbol id="i-heat" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M18.7 5.3l-2.1 2.1M7.4 16.6l-2.1 2.1"/></symbol>
+  <symbol id="i-cold" viewBox="0 0 24 24"><path d="M12 3v18M4.2 7.5l15.6 9M19.8 7.5l-15.6 9M9.5 4.5L12 7l2.5-2.5M9.5 19.5L12 17l2.5 2.5"/></symbol>
+  <symbol id="i-wet" viewBox="0 0 24 24"><path d="M12 3.5c3.6 4.6 5.6 7.7 5.6 10.6a5.6 5.6 0 0 1-11.2 0c0-2.9 2-6 5.6-10.6z"/></symbol>
+  <symbol id="i-dry" viewBox="0 0 24 24"><path d="M12 3.5c3.6 4.6 5.6 7.7 5.6 10.6a5.6 5.6 0 0 1-11.2 0c0-2.9 2-6 5.6-10.6zM4 20L20 4"/></symbol>
+  <symbol id="i-volcano" viewBox="0 0 24 24"><path d="M2.5 20.5L9 11h6l6.5 9.5zM10 8c-2-1-2-4 .5-4 .7-2 4-2 4.3.2C17 4.5 17 7.5 14.5 8"/></symbol>
+  <symbol id="i-ice" viewBox="0 0 24 24"><path d="M3 17l4-9 5 3 4-5 5 11zM7 8l2 9M16 6l-2 11"/></symbol>
+  <symbol id="i-raise" viewBox="0 0 24 24"><path d="M2.5 19.5L9.5 6l4 7 2.5-4 5.5 10.5z"/></symbol>
+  <symbol id="i-sink" viewBox="0 0 24 24"><path d="M12 3v10M8 9.5l4 4 4-4M2.5 17c2.4 0 2.4 2 4.75 2s2.4-2 4.75-2 2.4 2 4.75 2 2.4-2 4.75-2"/></symbol>
+  <symbol id="i-balloon" viewBox="0 0 24 24"><path d="M12 15.5c-3 0-5.2-3-5.2-6.3a5.2 5.2 0 0 1 10.4 0c0 3.3-2.2 6.3-5.2 6.3zM12 15.5V18M10 18h4v3.5h-4z"/></symbol>
+  <symbol id="i-butterfly" viewBox="0 0 24 24"><path d="M12 7v11M12 9C10 4.5 3.5 3.5 3.5 7.5S8 13 12 12c-4 .5-6.5 3-5.5 5.5S11 19 12 14.5M12 9c2-4.5 8.5-5.5 8.5-1.5S16 13 12 12c4 .5 6.5 3 5.5 5.5S13 19 12 14.5"/></symbol>
+</svg>
+
+<header class="top">
+  <a class="brand" href="/ro/">Fortran Weather</a>
+  <nav aria-label="Site">
+    <a href="/ro/cum-functioneaza">Cum funcționează</a>
+    <a href="/ro/scenarii">Scenarii</a>
+    <a class="extra" href="/developers">API</a>
+    <a class="extra" href="https://github.com/Alexandru2984/fortran">Cod sursă</a>
+    <a href="/" lang="en" hreflang="en" title="English">EN</a>
+  </nav>
+</header>
+
+<main>
+  <h1 class="visually-hidden">Fortran Weather: o planetă în direct, a cărei vreme o poți schimba</h1>
+
+  <section class="chartroom" aria-label="Harta vremii">
+    <div class="tools" id="tools" role="toolbar" aria-label="Schimbă vremea">
+      <button type="button" value="low"><b class="low">D</b><span>Depresiune</span></button>
+      <button type="button" value="high"><b class="high">M</b><span>Anticiclon</span></button>
+      <button type="button" value="jet"><svg><use href="#i-jet"/></svg><span>Jet</span></button>
+      <button type="button" value="heat"><svg><use href="#i-heat"/></svg><span>Căldură</span></button>
+      <button type="button" value="cold"><svg><use href="#i-cold"/></svg><span>Frig</span></button>
+      <button type="button" value="wet"><svg><use href="#i-wet"/></svg><span>Umezește</span></button>
+      <button type="button" value="dry"><svg><use href="#i-dry"/></svg><span>Usucă</span></button>
+      <button type="button" value="volcano"><svg><use href="#i-volcano"/></svg><span>Vulcan</span></button>
+      <button type="button" value="ice"><svg><use href="#i-ice"/></svg><span>Gheață</span></button>
+      <button type="button" value="raise"><svg><use href="#i-raise"/></svg><span>Munte</span></button>
+      <button type="button" value="sink"><svg><use href="#i-sink"/></svg><span>Scufundă</span></button>
+      <button type="button" value="balloon"><svg><use href="#i-balloon"/></svg><span>Balon</span></button>
+      <button type="button" value="butterfly"><svg><use href="#i-butterfly"/></svg><span>Fluture</span></button>
+    </div>
+
+    <div class="stage" id="stage" tabindex="0" role="application" aria-label="Harta. Săgețile o mișcă, plus și minus o apropie și o depărtează, Enter alege centrul. Fila Buletin descrie vremea în cuvinte.">
+      <canvas id="map"></canvas>
+      <canvas id="streaks" aria-hidden="true"></canvas>
+      <canvas id="notes" aria-hidden="true"></canvas>
+    </div>
+
+    <div class="title-block">
+      <p id="which">Mă conectez la model</p>
+      <p id="day" class="day">&nbsp;</p>
+      <p id="goal" class="goal" hidden></p>
+      <button type="button" id="back-live" hidden>Înapoi la planeta publică</button>
+    </div>
+
+    <div class="map-buttons">
+      <button type="button" id="globe" aria-pressed="false"><span>Glob</span></button>
+      <button type="button" id="zoom-in" aria-label="Apropie">+</button>
+      <button type="button" id="zoom-out" aria-label="Depărtează">−</button>
+      <button type="button" id="streaks-toggle" aria-pressed="true">Vânt</button>
+      <button type="button" id="night" aria-pressed="false">Noapte</button>
+    </div>
+
+    <p class="readout num" id="readout"></p>
+
+    <div class="hint" id="hint" hidden>
+      <p>Planeta asta se calculează pe server, în Fortran, chiar acum. Alege o unealtă și atinge harta: primești copia ta, cu care te poți juca.</p>
+      <button type="button" id="hint-close">Am înțeles</button>
+    </div>
+    <p class="notice" id="notice" role="status" aria-live="polite" hidden></p>
+    <button type="button" class="retry" id="retry" hidden>Încearcă din nou</button>
+  </section>
+
+  <section class="desk" aria-label="Comenzile hărții">
+    <div class="options" id="options" hidden>
+      <p id="help"></p>
+      <div id="sliders" class="sliders">
+        <label>Mărime <input id="size" type="range" min="400" max="4000" step="100" value="900"> <output id="size-out" class="num">900 km</output></label>
+        <label>Putere <input id="strength" type="range" min="0.1" max="1" step="0.05" value="0.6"> <output id="strength-out" class="num">60%</output></label>
+      </div>
+    </div>
+    <div class="transport">
+      <button type="button" id="play" aria-pressed="true" disabled><i aria-hidden="true"></i><span>Pauză</span></button>
+      <button type="button" id="speed" disabled aria-label="Viteză"><span>Încet</span></button>
+    </div>
+    <div class="fields" id="fields" role="group" aria-label="Ce arată culorile"></div>
+    <div class="legend-box">
+      <p id="ramp-name">&nbsp;</p>
+      <canvas id="ramp" width="240" height="10" aria-hidden="true"></canvas>
+      <p id="ramp-ticks" class="num"></p>
+    </div>
+  </section>
+
+  <aside class="panel" aria-label="Detalii">
+    <div class="tabs" role="tablist" aria-label="Detalii">
+      <button type="button" role="tab" id="tab-planet" data-tab="planet" aria-controls="panel-planet" aria-selected="true">Planeta</button>
+      <button type="button" role="tab" id="tab-place" data-tab="place" aria-controls="panel-place" aria-selected="false" tabindex="-1">Locul</button>
+      <button type="button" role="tab" id="tab-analysis" data-tab="analysis" aria-controls="panel-analysis" aria-selected="false" tabindex="-1">Analiză</button>
+      <button type="button" role="tab" id="tab-bulletin" data-tab="bulletin" aria-controls="panel-bulletin" aria-selected="false" tabindex="-1">Buletin</button>
+      <button type="button" role="tab" id="tab-challenge" data-tab="challenge" aria-controls="panel-challenge" aria-selected="false" tabindex="-1">Joacă</button>
+    </div>
+
+    <div id="panel-planet" role="tabpanel" aria-labelledby="tab-planet" tabindex="0">
+      <h2 id="planet-title">Planeta publică</h2>
+      <p id="planet-text"></p>
+      <dl class="stats">
+        <div><dt>Temperatura medie</dt><dd id="s-temp">–</dd></div>
+        <div><dt>Cel mai puternic vânt</dt><dd id="s-wind">–</dd></div>
+        <div><dt>Ploaia medie</dt><dd id="s-rain">–</dd></div>
+        <div><dt>Gheață și zăpadă</dt><dd id="s-ice">–</dd></div>
+      </dl>
+      <section id="twin" hidden>
+        <h3>Fluturele</h3>
+        <p>Planeta și geamăna ei diferă, în medie, cu <b id="twin-now" class="num"></b>.</p>
+        <div id="twin-plot"></div>
+        <p class="buttons"><button type="button" id="twin-view">Arată vremea</button><button type="button" id="twin-off">Încheie experimentul</button></p>
+      </section>
+      <section>
+        <h3>Cursoare</h3>
+        <p id="dials-fixed" hidden>Cursoarele sunt blocate cât timp merge o misiune.</p>
+        <div class="dials">
+          <label for="dial-rotation">Rotație</label><input id="dial-rotation" type="range" min="0.1" max="3" step="0.05"><output id="out-rotation" class="num"></output>
+          <label for="dial-sun">Lumina soarelui</label><input id="dial-sun" type="range" min="0.5" max="1.5" step="0.01"><output id="out-sun" class="num"></output>
+          <label for="dial-co2">Dioxid de carbon</label><input id="dial-co2" type="range" min="0" max="1" step="0.005"><output id="out-co2" class="num"></output>
+          <label for="dial-decl">Anotimp</label><input id="dial-decl" type="range" min="-45" max="45" step="1"><output id="out-decl" class="num"></output>
+          <label for="dial-storminess">Furtuni</label><input id="dial-storminess" type="range" min="0" max="3" step="0.05"><output id="out-storminess" class="num"></output>
+        </div>
+      </section>
+      <section>
+        <h3>Pornește altă planetă</h3>
+        <ul class="scenarios" id="scenarios"></ul>
+      </section>
+      <section>
+        <h3>Păstrează sau trimite</h3>
+        <p class="buttons">
+          <button type="button" id="share-planet">Trimite momentul acesta</button>
+          <button type="button" id="save-chart">Salvează harta</button>
+          <button type="button" id="make-film">Filmează următoarele 3 zile</button>
+        </p>
+        <div id="shared"></div>
+        <div id="film"></div>
+      </section>
+    </div>
+
+    <div id="panel-place" role="tabpanel" aria-labelledby="tab-place" tabindex="0" hidden>
+      <div id="place-empty">
+        <h2>Alege un loc</h2>
+        <p>Atinge harta oriunde, fără nicio unealtă aleasă, ca să afli vremea de acolo și să faci o prognoză.</p>
+      </div>
+      <div id="place-body" hidden>
+        <h2 id="place-title"></h2>
+        <p id="place-where"></p>
+        <dl class="pairs" id="place-now"></dl>
+        <p class="buttons"><button type="button" id="forecast-go" class="primary">Prognoză pentru 5 zile</button></p>
+        <div id="plume"></div>
+        <section><h3>Înregistrări</h3><div id="barograph"></div></section>
+      </div>
+    </div>
+
+    <div id="panel-analysis" role="tabpanel" aria-labelledby="tab-analysis" tabindex="0" hidden>
+      <h2>Analiză</h2>
+      <section id="flight-box">
+        <h3>Cel mai rapid zbor cu vântul de acum</h3>
+        <div class="flight">
+          <label>De la <select id="flight-from"></select></label>
+          <label>Până la <select id="flight-to"></select></label>
+          <button type="button" id="flight-go" class="primary">Caută ruta</button>
+        </div>
+        <div id="flight-out"></div>
+      </section>
+      <div id="analysis-out"><p class="small">Se calculează.</p></div>
+    </div>
+
+    <div id="panel-bulletin" role="tabpanel" aria-labelledby="tab-bulletin" tabindex="0" hidden>
+      <h2>Buletin pentru navigație</h2>
+      <p class="small">Scris de model despre propria vreme. Ce urmează se află rulând planeta cu 24 de ore înainte.</p>
+      <p class="buttons"><button type="button" id="read-aloud" aria-pressed="false" hidden>Citește cu voce tare</button></p>
+      <div id="bulletin-out"><p class="small">Se calculează.</p></div>
+    </div>
+
+    <div id="panel-challenge" role="tabpanel" aria-labelledby="tab-challenge" tabindex="0" hidden>
+      <div id="game-menu">
+        <h2>Joacă</h2>
+        <section>
+          <h3>Provocarea zilei</h3>
+          <p>Toată lumea primește aceeași furtună în fiecare zi. Spune unde va fi peste trei zile.</p>
+          <p class="buttons"><button type="button" id="daily-go" class="primary">Joacă furtuna de azi</button></p>
+        </section>
+        <section>
+          <h3>Misiuni</h3>
+          <p>Câteva mutări ca să schimbi vremea. Modelul hotărăște dacă ți-a reușit.</p>
+          <ul class="scenarios" id="missions"></ul>
+        </section>
+      </div>
+      <div id="game-daily" hidden>
+        <h2>Provocarea zilei</h2>
+        <p class="issued" id="challenge-date"></p>
+        <p id="challenge-text">Toată lumea primește aceeași furtună în fiecare zi. Spune unde va fi peste trei zile.</p>
+        <p id="player">Joci ca <b id="player-name"></b>. <button type="button" id="player-next" class="quiet">Alt nume</button></p>
+        <p class="buttons"><button type="button" id="guess-send" class="primary" disabled>Trimite prognoza</button><button type="button" id="replay">Vezi din nou</button></p>
+        <div id="result" hidden>
+          <p class="score" id="result-km"></p>
+          <p id="result-text"></p>
+          <p class="buttons"><button type="button" id="result-share">Trimite rezultatul</button></p>
+        </div>
+        <dl class="stats" id="challenge-stats"></dl>
+        <div id="boards"></div>
+        <div id="result-plot"></div>
+        <p class="buttons"><button type="button" id="daily-back">Toate jocurile</button></p>
+      </div>
+      <div id="game-mission" hidden>
+        <h2 id="mission-title" tabindex="-1"></h2>
+        <p id="mission-brief"></p>
+        <div id="mission-result" hidden>
+          <p class="score" id="mission-score"></p>
+          <p id="mission-text"></p>
+        </div>
+        <p class="gauge"><span id="mission-what"></span> <b id="mission-value" class="num"></b><progress id="mission-bar" max="1" value="0" aria-labelledby="mission-what"></progress></p>
+        <dl class="stats">
+          <div><dt>Mutări rămase</dt><dd id="mission-moves">–</dd></div>
+          <div><dt>Timp rămas</dt><dd id="mission-time">–</dd></div>
+        </dl>
+        <p class="buttons"><button type="button" id="mission-again">De la capăt</button><button type="button" id="mission-share" hidden>Trimite rezultatul</button><button type="button" id="mission-list">Toate jocurile</button></p>
+      </div>
+    </div>
+  </aside>
+</main>
+<noscript><p class="noscript">Harta are nevoie de JavaScript. <a href="/api/chart.png?lang=ro">Harta aceasta</a> a planetei publice nu are.</p></noscript>
+</body>
+</html>

@@ -1,3 +1,5 @@
+import { tr } from './lang.js';
+
 /** Hand a text to the phone's share sheet or to the clipboard. */
 export async function send(text, notice) {
   if (navigator.share && matchMedia('(pointer: coarse)').matches) {
@@ -6,6 +8,6 @@ export async function send(text, notice) {
   }
   try {
     await navigator.clipboard.writeText(text);
-    notice('Copied.');
+    notice(tr('Copied.'));
   } catch { notice(text); }
 }

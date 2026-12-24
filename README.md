@@ -2,7 +2,8 @@
 
 A whole planet's weather, computed live in Fortran, that visitors can change: drop a storm, raise a
 mountain, stop the rotation, and see what the weather does. It runs at
-[fortran.micutu.com](https://fortran.micutu.com).
+[fortran.micutu.com](https://fortran.micutu.com), and in Romanian at
+[fortran.micutu.com/ro/](https://fortran.micutu.com/ro/).
 
 The model, the web server, the JSON, the shipping forecast and the encoders for PNG and GIF are all
 Fortran, with no libraries besides the compiler's own. The browser client is plain JavaScript and WebGL 2
@@ -24,6 +25,7 @@ without a build step.
   possible. The server applies the rules and measures the result.
 - **Shared moments:** a link to a planet exactly as it is now. Everybody who opens it gets a copy with the same future.
 - **Charts and films** drawn by the server, and an [open HTTP API](https://fortran.micutu.com/developers).
+- **English and Romanian**, down to the shipping forecast and the letters on the charts.
 
 ## The model
 
@@ -46,7 +48,7 @@ x86-64-v3 processors (AVX2); use `make MARCH=x86-64` or `MARCH=native` for other
 make            # server, chart renderer and data/scenarios.bin (climates spun up once, about a minute)
 make run        # http://127.0.0.1:8080
 make test       # all suites
-build/render jupiter vort 48 1200 jupiter.png     # draw a chart; .gif makes a film
+build/render jupiter vort 48 1200 jupiter.png     # draw a chart; .gif makes a film, a last `ro` Romanian labels
 ```
 
 | Variable | Default | Meaning |
@@ -74,6 +76,14 @@ build/render jupiter vort 48 1200 jupiter.png     # draw a chart; .gif makes a f
 The server has one thread that owns all sockets and never computes, a few compute threads behind a queue that
 is fair between visitors, and one thread for the public planet and the daily challenge.
 
+## Languages
+
+English is the default. Whatever the server writes itself (scenario and mission texts, bulletin, charts, pages of
+shared planets) stands in both languages side by side in the Fortran tables and is chosen with `lang=ro`. The pages
+in `frontend/ro/` are separate files with their own addresses. In the scripts every text goes through `tr()` with
+the English text as its key, and `frontend/js/ro.js` holds the Romanian ones. `make test-site` fails when a text or a
+message of the server has no translation, or when the two start pages stop having the same structure.
+
 ## Tests
 
 | Command | Covers |
@@ -83,7 +93,7 @@ is fair between visitors, and one thread for the public planet and the daily cha
 | `make test-planet` | Climate, water and heat conservation, cyclones, extreme tool use, ensemble, flights |
 | `make test-missions` | Every mission is lost by doing nothing and won by a known solution |
 | `make test-http` | Every endpoint, sessions, malformed requests, slow and idle connections, budgets |
-| `make test-site` | Links, metadata, and nothing the content security policy forbids |
+| `make test-site` | Links, metadata, translations, and nothing the content security policy forbids |
 
 The weather is chaotic, and the climates in `data/scenarios.bin` depend on the compiler that spun them up. A
 mission has to be the same puzzle everywhere, so its starting point is kept in the repository. After a change to

@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="ro">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Cum funcționează Fortran Weather: ecuații, teste și limite</title>
+<meta name="description" content="Un model spectral cu ape puțin adânci scris în Fortran, cu soare, apă și gheață. Cum calculează vremea, cum este testat și unde greșește.">
+<link rel="canonical" href="https://fortran.micutu.com/ro/cum-functioneaza">
+<link rel="alternate" hreflang="en" href="https://fortran.micutu.com/how-it-works">
+<link rel="alternate" hreflang="ro" href="https://fortran.micutu.com/ro/cum-functioneaza">
+<link rel="alternate" hreflang="x-default" href="https://fortran.micutu.com/how-it-works">
+<meta name="theme-color" content="#f3f5f1">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/img/icon-180.png">
+<link rel="manifest" href="/ro/manifest.json">
+<link rel="preload" href="/fonts/archivo.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/fonts/archivo-ro.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/style.css?v=2">
+<script type="module" src="/js/ro.js"></script>
+<script type="module" src="/js/how.js"></script>
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Fortran Weather">
+<meta property="og:locale" content="ro_RO">
+<meta property="og:locale:alternate" content="en_GB">
+<meta property="og:url" content="https://fortran.micutu.com/ro/cum-functioneaza">
+<meta property="og:title" content="Cum funcționează Fortran Weather: ecuații, teste și limite">
+<meta property="og:description" content="Un model spectral cu ape puțin adânci scris în Fortran, cu soare, apă și gheață. Cum calculează vremea, cum este testat și unde greșește.">
+<meta property="og:image" content="https://fortran.micutu.com/api/chart.png?lang=ro">
+<meta name="twitter:card" content="summary_large_image">
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"TechArticle","inLanguage":"ro","headline":"Cum se face vremea","url":"https://fortran.micutu.com/ro/cum-functioneaza","author":{"@type":"Person","name":"Dragne Alexandru Mihai"},"image":"https://fortran.micutu.com/api/chart.png?lang=ro","about":["Ecuațiile apelor puțin adânci","Metoda spectrală","Fortran","Prognoza numerică a vremii"]}
+</script>
+</head>
+<body class="page">
+<header class="top">
+  <a class="brand" href="/ro/">Fortran Weather</a>
+  <nav aria-label="Site">
+    <a href="/ro/cum-functioneaza" aria-current="page">Cum funcționează</a>
+    <a href="/ro/scenarii">Scenarii</a>
+    <a class="extra" href="/developers">API</a>
+    <a class="extra" href="https://github.com/Alexandru2984/fortran">Cod sursă</a>
+    <a href="/how-it-works" lang="en" hreflang="en" title="English">EN</a>
+  </nav>
+</header>
+<main class="prose">
+  <h1>Cum se face vremea</h1>
+  <p class="lead">Planeta de pe prima pagină se calculează chiar în timp ce te uiți la ea. La fiecare două secunde, un program Fortran de pe un server mic duce aerul cu o oră mai departe. Pagina aceasta spune ce calculează, cum știi că e corect și unde greșește.</p>
+
+  <h2>Cum se citește harta</h2>
+  <p>Harta arată un singur strat de aer, la vreo 5,5 km înălțime, în mijlocul vremii. Meteorologii desenează stratul acesta din anii 1940, pentru că el conduce furtunile de dedesubt.</p>
+  <dl class="terms">
+    <div><dt>Linii subțiri</dt><dd>Înălțimea nivelului de 500 hPa, în zeci de metri. Vântul bate de-a lungul lor, mai tare acolo unde se îndesesc.</dd></div>
+    <div><dt><b class="low">D</b> și <b class="high">M</b></dt><dd>Depresiuni (presiune joasă) și maxime de presiune, adică anticicloni. În nord, aerul se rotește în jurul unei depresiuni în sens invers acelor de ceasornic, iar în sud în sensul lor.</dd></div>
+    <div><dt>Linie albastră cu triunghiuri</dt><dd>Un front rece. Triunghiurile arată încotro merge aerul rece.</dd></div>
+    <div><dt>Linie roșie cu semicercuri</dt><dd>Un front cald. Aerul cald împinge în direcția semicercurilor.</dd></div>
+    <div><dt>Dâre în mișcare</dt><dd>Vântul. Dârele mai lungi înseamnă vânt mai puternic.</dd></div>
+    <div><dt>Nume</dt><dd>Depresiunile care rezistă primesc numele cuiva fără de care n-ar fi existat prognoza vremii sau Fortran. Lângă nume scrie cel mai puternic vânt al lor.</dd></div>
+  </dl>
+
+  <h2>Planeta în clipa asta</h2>
+  <p>Datele vin de la planeta publică, din momentul în care ai deschis pagina. Nimeni nu i-a spus modelului să aibă vânturi de vest la latitudinile medii și vânturi de est între ele. Apar singure, pentru că planeta se rotește și tropicele sunt mai calde decât polii.</p>
+  <div class="live" id="live"><p class="small">Graficele de aici au nevoie de JavaScript.</p></div>
+
+  <h2>Ecuațiile</h2>
+  <p>Nucleul rezolvă ecuațiile apelor puțin adânci pe o sferă care se rotește: cât de repede se învârte aerul (vorticitatea), cât de repede se împrăștie (divergența) și cât de gros este stratul. Ele conțin curenții-jet, undele lungi care conduc furtunile și undele gravitaționale.</p>
+  <p>În locul unei rețele de căsuțe, modelul folosește armonice sferice, echivalentul sinusoidelor pe o sferă, până la 42 de unde în jurul globului (T42). Derivatele ies astfel exacte, iar polii nu cer nimic special. Produsele, cum ar fi vântul înmulțit cu vorticitatea, se calculează pe o rețea de 128 pe 64 de puncte, aflate la vreo 300 km unul de altul. Primul model operațional al Centrului European, din 1979, era pe o rețea de puncte, iar în 1983 a trecut la metoda spectrală folosită aici.</p>
+  <p>O oră de vreme înseamnă trei pași de câte 20 de minute. Undele gravitaționale rapide sunt tratate implicit, și de aceea pașii pot fi atât de lungi. Căldura, umezeala și cenușa merg cu vântul: fiecare porție de aer este urmărită înapoi până la locul din care a venit.</p>
+
+  <h2>Soare, apă și gheață</h2>
+  <p>Aerul uscat, singur, s-ar opri în câteva săptămâni. Îl ține în mișcare un bilanț simplu al energiei:</p>
+  <ul>
+    <li>Lumina soarelui depinde de latitudine și de anotimp. Norii, gheața și cenușa reflectă o parte din ea.</li>
+    <li>Solul și aerul trimit căldură înapoi în spațiu, mai puțină când este mai mult dioxid de carbon.</li>
+    <li>Apa caldă se evaporă. Unde aerul urcă, peste munți, de-a lungul fronturilor sau deasupra mării calde, vaporii cad ca ploaie și încălzesc aerul.</li>
+    <li>Coloanele de aer cald sunt mai înalte decât cele de aer rece. Panta dintre ele pune în mișcare curenții-jet.</li>
+    <li>Marea îngheață sub −1 °C, iar gheața albă se ține singură rece. De aceea se iese atât de greu din scenariul Pământul înghețat.</li>
+  </ul>
+  <p>Uneltele tale schimbă exact aceste mărimi și nimic altceva. Un vulcan adaugă cenușă, iar vântul, umbra și răcirea vin de la sine. Nimic de pe hartă nu este desenat cu mâna.</p>
+
+  <h2>De unde știm că nucleul e corect</h2>
+  <p>Modelele atmosferei sunt verificate cu același set de probleme de când Williamson și colegii l-au publicat, în 1992. Testele rulează la fiecare schimbare a codului.</p>
+  <div class="scroll"><table>
+    <thead><tr><th scope="col">Test</th><th scope="col">Așteptat</th><th scope="col">Modelul acesta</th></tr></thead>
+    <tbody>
+      <tr><th scope="row">Cazul 2: curgere constantă, eroarea de înălțime după 5 zile</th><td>0</td><td>1 × 10<sup>−15</sup></td></tr>
+      <tr><th scope="row">Cazul 6: unda cu patru lobi, variația masei după 7 zile</th><td>0</td><td>2 × 10<sup>−16</sup></td></tr>
+      <tr><th scope="row">Cazul 6: variația energiei după 7 zile</th><td>mică</td><td>0,007%</td></tr>
+      <tr><th scope="row">Cazul 6: deplasarea undei spre est, în grade pe zi</th><td>puțin sub 12,2</td><td>11,3</td></tr>
+      <tr><th scope="row">Munți, umezeală, soare: căldura câștigată în 20 de zile față de bilanțul radiației</th><td>0 W/m²</td><td>−2 W/m²</td></tr>
+    </tbody>
+  </table></div>
+  <p>12,2 grade pe zi este răspunsul exact pentru un aer care nu se poate împrăștia. Aerul real poate, iar asta încetinește puțin unda.</p>
+  <p>Cazul 6 îl poți rula și tu: este <a href="/ro/?scenario=rossby">unda Rossby-Haurwitz</a>.</p>
+
+  <h2>Prognoze și fluturi</h2>
+  <p>Prognoza pentru un loc rulează toată planeta de mai multe ori, pornind de la vânturi puțin diferite. Unde rulările se potrivesc, poți avea încredere în ele. Unde se răsfiră, nu știe nimeni. Unealta Fluture face același lucru cu o singură planetă geamănă: o adiere mică de vânt și nimic altceva. Pe planeta din ianuarie, diferența medie dintre gemene crește de la vreo 0,3 metri după 6 zile la 8 până la 31 de metri după 24 de zile (șase rulări).</p>
+
+  <h2>Unde greșește</h2>
+  <ul>
+    <li>Un singur strat nu poate cuprinde o furtună cu tunete, o tornadă sau o briză de mare. Cea mai scurtă undă care încape aici are vreo 950 km.</li>
+    <li>Ciclonii tropicali sunt ideea corectă la mărimea greșită. Apa caldă îi hrănește printr-o regulă, pentru că rețeaua este prea rară ca să aibă ochi.</li>
+    <li>Continentele nu sunt destul de reci iarna. În ianuarie, Siberia ar trebui să aibă aproape −30 °C, iar aici are mai degrabă −10 °C.</li>
+    <li>Numai planeta publică are calendar. Pe planeta ta, anotimpul rămâne acolo unde îl pune cursorul.</li>
+    <li>Aceasta nu este o prognoză pentru Pământul adevărat. Modelul pornește de la vremea lui și nu știe nimic despre cea de azi.</li>
+  </ul>
+
+  <h2>De ce Fortran</h2>
+  <p>Prognoza vremii și Fortran au crescut împreună, iar cele mai multe modele mari sunt scrise și azi în el. Aici Fortran face mai mult ca de obicei. Modelul, serverul web, JSON-ul, buletinul pentru navigație și codoarele care scriu hărțile PNG și GIF sunt toate în Fortran, vreo 6.700 de linii plus tabelele cu coaste și relief, fără alte biblioteci decât cele ale compilatorului. Browserul doar desenează.</p>
+  <p>Un pas de timp durează mai puțin de o milisecundă pe un singur nucleu de procesor. <a href="https://github.com/Alexandru2984/fortran">Codul sursă este pe GitHub</a>, iar <a href="/developers">interfața</a> (documentată în engleză) este deschisă și pentru programele tale.</p>
+  <p class="go"><a href="/ro/">Înapoi la planetă</a></p>
+</main>
+</body>
+</html>

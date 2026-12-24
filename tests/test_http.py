@@ -445,6 +445,51 @@ def sharing():
     shared["card"] = card
 
 
+def languages():
+    v = Visitor("198.51.106.1")
+    en, ro = (json.loads(v.get("/api/catalogue", lang=k)[2]) for k in ("en", "ro"))
+    check(json.loads(v.get("/api/catalogue")[2]) == en, "English is the default")
+    words = {"scenarios": ("title", "blurb"), "missions": ("title", "brief", "place"), "cities": ("name",)}
+    for kind, texts in words.items():
+        bare = [[{k: x for k, x in e.items() if k not in texts} for e in c[kind]] for c in (en, ro)]
+        check(bare[0] == bare[1] and all(e.get(t) or t == "place" for e in ro[kind] for t in texts), f"{kind} in Romanian")
+    titles = [s["title"] for s in ro["scenarios"]]
+    check(titles[0] == "Pământ, ianuarie" and ro["cities"][0]["name"] == "București", f"Romanian letters: {titles[0]}")
+    v.new("typhoon", 5)
+    v.post("/api/world/step", n=6)
+    a, b = (json.loads(v.get("/api/bulletin", lang=k)[2]) for k in ("en", "ro"))
+    check([(x["lat"], x["lon"]) for x in a["areas"]] == [(x["lat"], x["lon"]) for x in b["areas"]]
+          and [w["force"] for w in a["warnings"]] == [w["force"] for w in b["warnings"]], "both bulletins tell the same weather")
+    where = [re.findall(p, x["synopsis"]) for p, x in ((r"\b(\d+) (?:north|south) (\d+) (?:east|west)\b", a),
+                                                        (r"\b(\d+)° (?:nord|sud) (\d+)° (?:est|vest)\b", b))]
+    check(where[0] == where[1] and len(where[0]) > 1, f"positions in the synopsis: {a['synopsis']} / {b['synopsis']}")
+    text = " ".join([b["issued"], b["synopsis"], *(x["text"] for x in b["areas"])])
+    check(b["issued"].startswith("Emis de Fortran la ora ") and not re.search(
+        r"\b(later|good|poor|moderate|fair|rain|showers|High|Low|north|south|west|gale|moving|Visibility)\b", text), "Romanian bulletin: " + text)
+    public = [json.loads(v.ask("GET", "/api/bulletin", world=False, lang=k)[2])["issued"] for k in ("ro", "en", "ro")]
+    check(public[0] == public[2] and public[1].startswith("Issued"), f"the public bulletin is kept once per language: {public}")
+    charts = [v.ask("GET", "/api/chart.png", world=False, lang=k)[2] for k in ("ro", "en", "ro")]
+    check(charts[0] == charts[2] != charts[1] and charts[0][:4] == b"\x89PNG", "the public chart is kept once per language")
+    check(v.get("/api/chart.png", lang="ro", field="ice")[2] != v.get("/api/chart.png", field="ice")[2], "own chart in Romanian")
+    for path in ("catalogue", "bulletin", "chart.png"):
+        check(v.get("/api/" + path, lang="xx")[0] == 400, f"unknown language: {path}")
+    card = json.loads(v.post("/api/share")[2])
+    s, h, page = v.get("/ro" + card["path"])
+    page = page.decode()
+    check(s == 200 and '<html lang="ro">' in page and "Sezonul taifunurilor" in page and f'href="/ro/?card={card["id"]}"' in page
+          and f'id={card["id"]}&amp;lang=ro"' in page and f'href="{card["path"]}" lang="en"' in page and page.count("<h1>") == 1,
+          "Romanian card page")
+    check(f'href="/ro{card["path"]}" lang="ro"' in v.get(card["path"])[2].decode(), "card page links to the Romanian one")
+    check(v.get("/api/card.png", id=card["id"], lang="ro")[2] != v.get("/api/card.png", id=card["id"])[2], "card chart in Romanian")
+    s, h, b = v.get("/ro/p/000000000000")
+    check(s == 404 and "nu mai există" in b.decode(), "unknown card in Romanian")
+    check(v.get("/ro/p/../../etc/passwd")[0] == 404 and v.ask("POST", "/ro" + card["path"])[0] == 405, "Romanian card routes")
+    for path, words in (("/ro/", "Planeta publică"), ("/ro/scenarii", "Zece planete"), ("/ro/cum-functioneaza", "Cum se face vremea")):
+        s, h, b = v.get(path)
+        check(s == 200 and words in b.decode(), "page " + path)
+    check([v.get(p)[0] for p in ("/ro/nope", "/nope")] == [404, 404] and "marginea hărții" in v.get("/ro/nope")[2].decode(), "wrong address")
+
+
 def protocol():
     ip = b"X-Real-IP: 198.51.100.9\r\n"
     get = b"GET /api/health HTTP/1.1\r\nHost: t\r\n" + ip + b"\r\n"
@@ -557,7 +602,7 @@ def main():
     with tempfile.TemporaryDirectory() as state:
         p = start(state)
         try:
-            groups = (exhaustion, reads, images, planets, scenarios, missions, forecast, daily, sharing, protocol)
+            groups = (exhaustion, reads, images, planets, scenarios, missions, forecast, daily, sharing, languages, protocol)
             with cf.ThreadPoolExecutor(4) as pool:
                 for g, job in [(g, pool.submit(g)) for g in groups]:
                     try:

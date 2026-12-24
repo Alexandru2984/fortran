@@ -6,6 +6,9 @@
 <title>How Fortran Weather works: equations, tests and limits</title>
 <meta name="description" content="A spectral shallow-water model in Fortran with sun, water and ice. How it computes the weather, how it is tested against the Williamson cases, and where it is wrong.">
 <link rel="canonical" href="https://fortran.micutu.com/how-it-works">
+<link rel="alternate" hreflang="en" href="https://fortran.micutu.com/how-it-works">
+<link rel="alternate" hreflang="ro" href="https://fortran.micutu.com/ro/cum-functioneaza">
+<link rel="alternate" hreflang="x-default" href="https://fortran.micutu.com/how-it-works">
 <meta name="theme-color" content="#f3f5f1">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="/img/icon-180.png">
@@ -15,6 +18,8 @@
 <script type="module" src="/js/how.js"></script>
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="Fortran Weather">
+<meta property="og:locale" content="en_GB">
+<meta property="og:locale:alternate" content="ro_RO">
 <meta property="og:url" content="https://fortran.micutu.com/how-it-works">
 <meta property="og:title" content="How Fortran Weather works: equations, tests and limits">
 <meta property="og:description" content="A spectral shallow-water model in Fortran with sun, water and ice. How it computes the weather, how it is tested against the Williamson cases, and where it is wrong.">
@@ -30,8 +35,9 @@
   <nav aria-label="Site">
     <a href="/how-it-works" aria-current="page">How it works</a>
     <a href="/scenarios">Scenarios</a>
-    <a href="/developers">API</a>
-    <a href="https://github.com/Alexandru2984/fortran">Source</a>
+    <a class="extra" href="/developers">API</a>
+    <a class="extra" href="https://github.com/Alexandru2984/fortran">Source</a>
+    <a href="/ro/cum-functioneaza" lang="ro" hreflang="ro" title="Română">RO</a>
   </nav>
 </header>
 <main class="prose">
@@ -97,7 +103,7 @@
   </ul>
 
   <h2>Why Fortran</h2>
-  <p>Weather prediction and Fortran grew up together, and most of the large models are still written in it. Here Fortran does more than usual. The model, the web server, the JSON, the shipping forecast, and the encoders that write the PNG and GIF charts are all Fortran, about 6,300 lines plus the tables for coasts and relief, with no libraries besides the compiler's own. The browser only draws.</p>
+  <p>Weather prediction and Fortran grew up together, and most of the large models are still written in it. Here Fortran does more than usual. The model, the web server, the JSON, the shipping forecast, and the encoders that write the PNG and GIF charts are all Fortran, about 6,700 lines plus the tables for coasts and relief, with no libraries besides the compiler's own. The browser only draws.</p>
   <p>One time step takes under a millisecond on one processor core. The <a href="https://github.com/Alexandru2984/fortran">source is on GitHub</a>, and the <a href="/developers">interface</a> is open to your own programs.</p>
   <p class="go"><a href="/">Back to the planet</a></p>
 </main>

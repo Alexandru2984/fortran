@@ -30,8 +30,9 @@
   <nav aria-label="Site">
     <a href="/how-it-works">How it works</a>
     <a href="/scenarios">Scenarios</a>
-    <a href="/developers" aria-current="page">API</a>
-    <a href="https://github.com/Alexandru2984/fortran">Source</a>
+    <a class="extra" href="/developers" aria-current="page">API</a>
+    <a class="extra" href="https://github.com/Alexandru2984/fortran">Source</a>
+    <a href="/ro/" lang="ro" hreflang="ro" title="Română">RO</a>
   </nav>
 </header>
 <main class="prose">
@@ -53,23 +54,23 @@ curl -s -H "X-World: $W" -o mars.png "$API/chart.png?field=ash"</code></pre>
 
   <h2>Planets and tokens</h2>
   <p><code>POST /api/world</code> returns a token. Send it as the <code>X-World</code> header to work on that planet, and keep it private, because whoever has it can change the planet. Without the header, <code>GET</code> requests read the public planet. Every <code>POST</code> needs the header. Use the value <code>none</code> when you have no planet yet.</p>
-  <p><code>GET</code> takes its parameters from the query string, <code>POST</code> from a form-encoded body. Latitudes are positive north and longitudes positive east, both in degrees.</p>
+  <p><code>GET</code> takes its parameters from the query string, <code>POST</code> from a form-encoded body. Latitudes are positive north and longitudes positive east, both in degrees. <code>lang</code> is <code>en</code>, which is the default, or <code>ro</code> for Romanian texts. Error messages are always in English.</p>
 
   <h2>Reading</h2>
   <div class="scroll"><table class="api">
     <thead><tr><th scope="col">GET</th><th scope="col">Parameters</th><th scope="col">Answer</th></tr></thead>
     <tbody>
-      <tr><th scope="row">/api/catalogue</th><td></td><td>Scenarios, missions with their rules, fields and the latitudes of the grid</td></tr>
+      <tr><th scope="row">/api/catalogue</th><td>lang</td><td>Scenarios, missions with their rules, fields and the latitudes of the grid</td></tr>
       <tr><th scope="row">/api/frame</th><td>field</td><td>Maps of height, wind and one field in the binary format below, with storms, fronts, highs and lows</td></tr>
       <tr><th scope="row">/api/terrain</th><td></td><td>Relief and land share, same format</td></tr>
       <tr><th scope="row">/api/point</th><td>lat, lon</td><td>Weather at a place. Without parameters: the pinned place and its hourly history. Mars has no rain and Jupiter no ground, so those values are left out</td></tr>
       <tr><th scope="row">/api/analysis</th><td></td><td>Energy spectrum, averages by latitude, energy budget, city weather</td></tr>
       <tr><th scope="row">/api/flight</th><td>lat1, lon1, lat2, lon2</td><td>Fastest route in the current wind, compared with the shortest</td></tr>
-      <tr><th scope="row">/api/bulletin</th><td></td><td>The shipping forecast</td></tr>
-      <tr><th scope="row">/api/chart.png</th><td>field</td><td>A chart, 1200 by 625 pixels</td></tr>
+      <tr><th scope="row">/api/bulletin</th><td>lang</td><td>The shipping forecast</td></tr>
+      <tr><th scope="row">/api/chart.png</th><td>field, lang</td><td>A chart, 1200 by 625 pixels</td></tr>
       <tr><th scope="row">/api/daily</th><td></td><td>Today's challenge, the track of the storm so far and the best forecasts</td></tr>
       <tr><th scope="row">/api/missions</th><td></td><td>How often each mission was finished and won, and the fewest moves so far</td></tr>
-      <tr><th scope="row">/api/card.png</th><td>id</td><td>The chart of a shared planet</td></tr>
+      <tr><th scope="row">/api/card.png</th><td>id, lang</td><td>The chart of a shared planet</td></tr>
       <tr><th scope="row">/api/health</th><td></td><td>Whether the server is up, and how many private planets are in use</td></tr>
     </tbody>
   </table></div>
@@ -88,7 +89,7 @@ curl -s -H "X-World: $W" -o mars.png "$API/chart.png?field=ash"</code></pre>
       <tr><th scope="row">/api/world/balloon</th><td>lat, lon</td><td>Releases a balloon</td></tr>
       <tr><th scope="row">/api/world/butterfly</th><td>lat, lon, or off=1</td><td>Starts or ends the twin experiment</td></tr>
       <tr><th scope="row">/api/forecast</th><td>lat, lon, days (1 to 7), members (3 to 8)</td><td>Ensemble forecast for a place</td></tr>
-      <tr><th scope="row">/api/film.gif</th><td>field</td><td>The next three days as a film. The planet itself does not move on</td></tr>
+      <tr><th scope="row">/api/film.gif</th><td>field, lang</td><td>The next three days as a film. The planet itself does not move on</td></tr>
     </tbody>
   </table></div>
   <p>Tools: <code>low</code> <code>high</code> <code>jet</code> <code>heat</code> <code>cold</code> <code>wet</code> <code>dry</code> <code>volcano</code> <code>ice</code> <code>raise</code> <code>sink</code>.</p>

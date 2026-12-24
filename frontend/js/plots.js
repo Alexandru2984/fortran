@@ -1,6 +1,8 @@
 // Small SVG charts with a shared look: thin lines, few grid lines, a crosshair with exact
 // values and a table for everybody who prefers numbers.
 
+import { tr, num, significant } from './lang.js';
+
 const NS = 'http://www.w3.org/2000/svg';
 
 export function el(tag, attrs = {}, ...kids) {
@@ -36,8 +38,7 @@ function decimals(t) {
   return [0, 1, 2].find((d) => Math.abs(step * 10 ** d - Math.round(step * 10 ** d)) < 1e-6 && step * 10 ** d > 0.5) ?? 3;
 }
 
-const format = (v, d) => (v === null || v === undefined || Number.isNaN(v) ? '–' : v.toLocaleString('en-GB',
-  { minimumFractionDigits: d, maximumFractionDigits: d }));
+const format = (v, d) => (v === null || v === undefined || Number.isNaN(v) ? '–' : num(v, d));
 
 /**
  * Lines over a shared x axis.
@@ -69,7 +70,7 @@ export function lineChart({ title, unit = '', x, series, height = 120, xName = '
   for (const v of yTicks) {
     root.append(svg('line', { x1: m.l, x2: W - m.r, y1: Y(v), y2: Y(v), class: v === 0 ? 'axis' : 'grid' }));
     root.append(svg('text', { x: m.l - 5, y: Y(v) + 3.5, class: 'num', 'text-anchor': 'end' },
-      log ? `10${['⁻³', '⁻²', '⁻¹', '⁰', '¹', '²', '³'][Math.round(Math.log10(v)) + 3]}` : format(v, yDecimals).replace('-', '−')));
+      log ? `10${['⁻³', '⁻²', '⁻¹', '⁰', '¹', '²', '³'][Math.round(Math.log10(v)) + 3]}` : format(v, yDecimals)));
   }
   for (const v of xTicks || ticks(x[0], x[x.length - 1], 5)) {
     root.append(svg('line', { x1: X(v), x2: X(v), y1: H - m.b, y2: H - m.b + 3, class: 'axis' }));
@@ -100,8 +101,8 @@ export function lineChart({ title, unit = '', x, series, height = 120, xName = '
     cross.setAttribute('x2', X(x[k]));
     cross.setAttribute('visibility', 'visible');
     const members = series.filter((s) => s.tone === 'faint').map((s) => s.y[k]).filter(Number.isFinite);
-    const parts = named.map((s) => `${named.length > 1 ? `${s.name} ` : ''}${log ? s.y[k].toPrecision(2) : format(s.y[k], digits)}`);
-    if (members.length > 1) parts.push(`range ${format(Math.min(...members), digits)} to ${format(Math.max(...members), digits)}`);
+    const parts = named.map((s) => `${named.length > 1 ? `${s.name} ` : ''}${log ? significant(s.y[k], 2) : format(s.y[k], digits)}`);
+    if (members.length > 1) parts.push(tr('range {0} to {1}', format(Math.min(...members), digits), format(Math.max(...members), digits)));
     tip.textContent = `${xName ? `${xName} ` : ''}${xFormat(x[k])}: ${parts.join(', ')} ${unit}`;
     tip.hidden = false;
   };
@@ -120,12 +121,12 @@ export function lineChart({ title, unit = '', x, series, height = 120, xName = '
 }
 
 function numbers(x, series, xName, xFormat, digits, log) {
-  const d = el('details', { class: 'numbers' }, el('summary', {}, 'Numbers'));
+  const d = el('details', { class: 'numbers' }, el('summary', {}, tr('Numbers')));
   d.addEventListener('toggle', () => {
     if (!d.open || d.querySelector('table')) return;
     const step = Math.max(1, Math.ceil(x.length / 40));
     const rows = x.map((v, i) => [v, i]).filter(([, i]) => i % step === 0).map(([v, i]) => el('tr', {},
-      el('th', { scope: 'row' }, xFormat(v)), ...series.map((s) => el('td', {}, log ? s.y[i].toPrecision(3) : format(s.y[i], digits)))));
+      el('th', { scope: 'row' }, xFormat(v)), ...series.map((s) => el('td', {}, log ? significant(s.y[i], 3) : format(s.y[i], digits)))));
     d.append(el('div', { class: 'scroll' }, el('table', {},
       el('thead', {}, el('tr', {}, el('th', { scope: 'col' }, xName || ''), ...series.map((s) => el('th', { scope: 'col' }, s.name)))),
       el('tbody', {}, ...rows))));

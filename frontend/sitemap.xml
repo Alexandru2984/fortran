@@ -1,7 +1,34 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-  <url><loc>https://fortran.micutu.com/</loc><lastmod>2026-12-24</lastmod></url>
-  <url><loc>https://fortran.micutu.com/how-it-works</loc><lastmod>2026-12-24</lastmod></url>
-  <url><loc>https://fortran.micutu.com/scenarios</loc><lastmod>2026-12-24</lastmod></url>
-  <url><loc>https://fortran.micutu.com/developers</loc><lastmod>2026-12-24</lastmod></url>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">
+  <url><loc>https://fortran.micutu.com/</loc><lastmod>2026-12-25</lastmod>
+    <xhtml:link rel="alternate" hreflang="en" href="https://fortran.micutu.com/"/>
+    <xhtml:link rel="alternate" hreflang="ro" href="https://fortran.micutu.com/ro/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://fortran.micutu.com/"/>
+  </url>
+  <url><loc>https://fortran.micutu.com/ro/</loc><lastmod>2026-12-25</lastmod>
+    <xhtml:link rel="alternate" hreflang="en" href="https://fortran.micutu.com/"/>
+    <xhtml:link rel="alternate" hreflang="ro" href="https://fortran.micutu.com/ro/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://fortran.micutu.com/"/>
+  </url>
+  <url><loc>https://fortran.micutu.com/how-it-works</loc><lastmod>2026-12-25</lastmod>
+    <xhtml:link rel="alternate" hreflang="en" href="https://fortran.micutu.com/how-it-works"/>
+    <xhtml:link rel="alternate" hreflang="ro" href="https://fortran.micutu.com/ro/cum-functioneaza"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://fortran.micutu.com/how-it-works"/>
+  </url>
+  <url><loc>https://fortran.micutu.com/ro/cum-functioneaza</loc><lastmod>2026-12-25</lastmod>
+    <xhtml:link rel="alternate" hreflang="en" href="https://fortran.micutu.com/how-it-works"/>
+    <xhtml:link rel="alternate" hreflang="ro" href="https://fortran.micutu.com/ro/cum-functioneaza"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://fortran.micutu.com/how-it-works"/>
+  </url>
+  <url><loc>https://fortran.micutu.com/scenarios</loc><lastmod>2026-12-25</lastmod>
+    <xhtml:link rel="alternate" hreflang="en" href="https://fortran.micutu.com/scenarios"/>
+    <xhtml:link rel="alternate" hreflang="ro" href="https://fortran.micutu.com/ro/scenarii"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://fortran.micutu.com/scenarios"/>
+  </url>
+  <url><loc>https://fortran.micutu.com/ro/scenarii</loc><lastmod>2026-12-25</lastmod>
+    <xhtml:link rel="alternate" hreflang="en" href="https://fortran.micutu.com/scenarios"/>
+    <xhtml:link rel="alternate" hreflang="ro" href="https://fortran.micutu.com/ro/scenarii"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://fortran.micutu.com/scenarios"/>
+  </url>
+  <url><loc>https://fortran.micutu.com/developers</loc><lastmod>2026-12-25</lastmod></url>
 </urlset>

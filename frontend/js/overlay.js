@@ -1,6 +1,7 @@
 // Everything drawn on top of the shaded map with a 2D canvas: wind streaks on one layer;
 // pressure centres, fronts, storm tracks, markers and the chart border on another.
 
+import { tr, northSouth, eastWest } from './lang.js';
 import { sample } from './scene.js';
 import { wrap } from './view.js';
 
@@ -322,7 +323,7 @@ export class Annotations {
   centre(c) {
     const [x, y, ok] = this.view.project(c.lat, c.lon);
     if (!ok || !this.inside(x, y)) return;
-    this.text(c.h ? 'H' : 'L', x, y, 21, c.h ? this.theme.cold : this.theme.warm, { weight: 800 });
+    this.text(c.h ? tr('H') : tr('L'), x, y, 21, c.h ? this.theme.cold : this.theme.warm, { weight: 800 });
   }
 
   balloon(b) {
@@ -455,13 +456,13 @@ export class Annotations {
       const x = (d - west) * scale;
       if (x < 60 || x > w - 60) continue;
       const l = Math.round(wrap(d));
-      this.text(l === 0 || Math.abs(l) === 180 ? `${Math.abs(l)}°` : `${Math.abs(l)}°${l > 0 ? 'E' : 'W'}`, x, 16, 9.5, theme.ink, { mono: true });
+      this.text(l === 0 || Math.abs(l) === 180 ? `${Math.abs(l)}°` : `${Math.abs(l)}°${eastWest(l)}`, x, 16, 9.5, theme.ink, { mono: true });
     }
     every = spread(44);
     for (let d = Math.floor(north / every) * every; d > north - h / scale; d -= every) {
       const y = (north - d) * scale;
       if (y < 30 || y > h - 24) continue;
-      this.text(d === 0 ? '0°' : `${Math.abs(d)}°${d > 0 ? 'N' : 'S'}`, w - 11, y, 9.5, theme.ink, { mono: true, align: 'right' });
+      this.text(d === 0 ? '0°' : `${Math.abs(d)}°${northSouth(d)}`, w - 11, y, 9.5, theme.ink, { mono: true, align: 'right' });
     }
   }
 }

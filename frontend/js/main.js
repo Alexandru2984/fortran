@@ -1,5 +1,6 @@
 // Application state and wiring: which planet is shown, how time runs, what a tap does.
 
+import { tr, num, base, spoken, northSouth, eastWest } from './lang.js';
 import * as net from './net.js';
 import { View, attachGestures, wrap } from './view.js';
 import { Scene, pack, sample } from './scene.js';
@@ -16,19 +17,19 @@ const STEP_MS = 600;
 const SPEEDS = [1, 3, 12];
 
 export const TOOLS = {
-  low: { name: 'Low', help: 'Tap the map to drop a low. It starts in balance, so it lives on as weather.' },
-  high: { name: 'High', help: 'Tap to build a high. Large ones block the westerlies for days.' },
-  jet: { name: 'Jet', help: 'Tap to push the air eastwards at up to 60 m/s.' },
-  heat: { name: 'Heat', help: 'Tap to warm the air and the ground by up to 22 °C.' },
-  cold: { name: 'Cold', help: 'Tap to cool the air and the ground by up to 22 °C.' },
-  wet: { name: 'Moisten', help: 'Tap to saturate the air. The rain releases heat and stirs the wind.' },
-  dry: { name: 'Dry out', help: 'Tap to remove water vapour.' },
-  volcano: { name: 'Volcano', help: 'Tap to erupt. Ash spreads with the wind and shades the ground.' },
-  ice: { name: 'Ice', help: 'Tap to freeze the surface. White ground reflects sunlight and stays cold.' },
-  raise: { name: 'Mountain', help: 'Tap to raise land. The flow has to climb it and leaves waves behind.' },
-  sink: { name: 'Sink', help: 'Tap to drown land.' },
-  balloon: { name: 'Balloon', help: 'Tap to release a balloon that drifts with the wind.' },
-  butterfly: { name: 'Butterfly', help: 'Tap where a butterfly flaps. A twin planet starts with a 3 m/s puff there and nothing else.' },
+  low: { help: tr('Tap the map to drop a low. It starts in balance, so it lives on as weather.') },
+  high: { help: tr('Tap to build a high. Large ones block the westerlies for days.') },
+  jet: { help: tr('Tap to push the air eastwards at up to 60 m/s.') },
+  heat: { help: tr('Tap to warm the air and the ground by up to 22 °C.') },
+  cold: { help: tr('Tap to cool the air and the ground by up to 22 °C.') },
+  wet: { help: tr('Tap to saturate the air. The rain releases heat and stirs the wind.') },
+  dry: { help: tr('Tap to remove water vapour.') },
+  volcano: { help: tr('Tap to erupt. Ash spreads with the wind and shades the ground.') },
+  ice: { help: tr('Tap to freeze the surface. White ground reflects sunlight and stays cold.') },
+  raise: { help: tr('Tap to raise land. The flow has to climb it and leaves waves behind.') },
+  sink: { help: tr('Tap to drown land.') },
+  balloon: { help: tr('Tap to release a balloon that drifts with the wind.') },
+  butterfly: { help: tr('Tap where a butterfly flaps. A twin planet starts with a 3 m/s puff there and nothing else.') },
 };
 
 export const app = {
@@ -64,14 +65,14 @@ export function notice(message, sticky = false) {
 export function failure(e) {
   if (!(e instanceof net.ApiError)) {
     console.error(e);
-    notice('Something went wrong on this page. Reload it to continue.');
+    notice(tr('Something went wrong on this page. Reload it to continue.'));
     return;
   }
   if (e.code === 'gone') {
     net.setWorld('');
     app.recipe = null;
     show('live');
-    notice('Your planet is gone: it was idle for 40 minutes, or you started three newer ones. This is the public planet.');
+    notice(tr('Your planet is gone: it was idle for 40 minutes, or you started three newer ones. This is the public planet.'));
   } else notice(e.message);
 }
 
@@ -125,7 +126,7 @@ function adapt(surface) {
   const gone = { field: [...(has.water ? [] : dry), ...(has.warmth ? [] : ['temp'])], tool: [...(has.water ? [] : ['wet', 'dry', 'ice']), ...(has.warmth ? [] : ['heat', 'cold'])] };
   for (const b of $('fields').children) {
     b.hidden = gone.field.includes(b.value);
-    if (b.value === 'synoptic') b.textContent = has.water ? fieldInfo('synoptic').short : 'Chart';
+    if (b.value === 'synoptic') b.textContent = has.water ? fieldInfo('synoptic').short : tr('Chart');
   }
   const allowed = rules?.tools.split(' ');
   for (const b of $('tools').querySelectorAll('button')) {
@@ -141,8 +142,9 @@ function adapt(surface) {
 function clock() {
   const { meta } = app.frame;
   const h = Math.round(meta.hours);
-  $('day').textContent = `Day ${Math.floor(h / 24)}, ${String(h % 24).padStart(2, '0')}:00`;
-  $('which').textContent = app.mode === 'live' ? 'Public planet' : app.mode === 'own' ? `Your planet: ${meta.title}` : 'Daily challenge';
+  $('day').textContent = tr('Day {0}, {1}:00', Math.floor(h / 24), String(h % 24).padStart(2, '0'));
+  $('which').textContent = app.mode === 'live' ? tr('Public planet') : app.mode === 'challenge' ? tr('Daily challenge')
+    : tr('Your planet: {0}', app.catalogue.scenarios.find((s) => s.key === meta.scenario).title);
   legend();
 }
 
@@ -174,7 +176,7 @@ function legend() {
   $('ramp-name').textContent = `${f.name}, ${f.unit}`;
   $('ramp-ticks').replaceChildren(...Array.from({ length: f.ticks + 1 }, (_, i) => {
     const v = lo + ((hi - lo) * i) / f.ticks;
-    return el('span', {}, String(Math.abs(hi - lo) < 8 ? Number(v.toFixed(1)) : Math.round(v)).replace('-', '−'));
+    return el('span', {}, num(v, Math.abs(hi - lo) < 8 && Math.abs(v - Math.round(v)) > 0.05 ? 1 : 0));
   }));
 }
 
@@ -211,7 +213,7 @@ async function beat() {
   } catch (e) {
     if (e.retry) {
       wait = 5000;
-      notice(e.code === 'network' ? 'No connection to the server. Trying again.' : e.message, true);
+      notice(e.code === 'network' ? tr('No connection to the server. Trying again.') : e.message, true);
       $('notice').dataset.offline = '1';
     } else {
       failure(e);
@@ -261,7 +263,7 @@ export async function own() {
   if (app.mode === 'own') return;
   const r = await net.postJson('world', { scenario: 'live' }, { shared: true });
   enter(r.world, null);
-  notice('This is now your own copy of the planet. Do what you like with it.');
+  notice(tr('This is now your own copy of the planet. Do what you like with it.'));
 }
 
 export async function begin(scenario, seed) {
@@ -273,7 +275,7 @@ export async function begin(scenario, seed) {
 async function openCard(card) {
   const r = await net.postJson('world', { scenario: 'card', id: card }, { shared: true });
   enter(r.world, { card });
-  notice('This is your own copy of the shared planet. Its future is up to you.');
+  notice(tr('This is your own copy of the shared planet. Its future is up to you.'));
 }
 
 /** The address bar names the start of the planet; the tab remembers which start its planet had. */
@@ -282,7 +284,7 @@ function address() {
   sessionStorage.setItem('recipe', JSON.stringify(app.recipe));
   if (app.field !== 'synoptic') q.set('field', app.field);
   const s = q.toString();
-  history.replaceState(null, '', `/${s ? `?${s}` : ''}`);
+  history.replaceState(null, '', `${base}/${s ? `?${s}` : ''}`);
 }
 
 export function leave() {
@@ -304,7 +306,7 @@ export const refreshFrame = () => refresh().catch(failure);
 function setPlaying(on) {
   app.playing = on;
   $('play').setAttribute('aria-pressed', String(on));
-  $('play').querySelector('span').textContent = on ? 'Pause' : 'Run';
+  $('play').querySelector('span').textContent = on ? tr('Pause') : tr('Run');
   document.body.dataset.playing = on;
 }
 
@@ -315,7 +317,7 @@ function toggle() {
 
 function setSpeed(n) {
   app.speed = n;
-  $('speed').querySelector('span').textContent = ['Slow', 'Medium', 'Fast'][n];
+  $('speed').querySelector('span').textContent = [tr('Slow'), tr('Medium'), tr('Fast')][n];
 }
 
 function setSize(km) {
@@ -362,7 +364,7 @@ async function tap(lat, lon) {
     app.difference = true;
     setTool('butterfly');
     panels.open('planet');
-    notice('Two planets now run side by side. The map shows how far apart they are.');
+    notice(tr('Two planets now run side by side. The map shows how far apart they are.'));
   } else {
     const f = await enqueue(() => net.postFrame('world/brush', { tool, ...place, radius: app.size, strength: app.strength, field: app.field }));
     present(f, 250);
@@ -465,7 +467,7 @@ function wire() {
   $('globe').addEventListener('click', () => {
     view.globe = !view.globe;
     $('globe').setAttribute('aria-pressed', String(view.globe));
-    $('globe').querySelector('span').textContent = view.globe ? 'Flat map' : 'Globe';
+    $('globe').querySelector('span').textContent = view.globe ? tr('Flat map') : tr('Globe');
     view.zoom = 1;
     view.settle();
   });
@@ -493,8 +495,8 @@ function wire() {
       if (app.tool) dirty = true;
       const f = app.frame;
       $('readout').textContent = place && f
-        ? `${Math.abs(place[0]).toFixed(1)}°${place[0] >= 0 ? 'N' : 'S'} ${Math.abs(place[1]).toFixed(1)}°${place[1] >= 0 ? 'E' : 'W'}  `
-          + `${sample(f.layers.f, place[0], place[1]).toFixed(1)} ${fieldInfo(f.meta.field).unit}` : '';
+        ? `${num(Math.abs(place[0]), 1)}°${northSouth(place[0])} ${num(Math.abs(place[1]), 1)}°${eastWest(place[1])}  `
+          + `${num(sample(f.layers.f, place[0], place[1]), 1)} ${fieldInfo(f.meta.field).unit}` : '';
     },
   });
   document.addEventListener('keydown', (e) => {
@@ -537,13 +539,13 @@ async function start() {
     scene = new Scene($('map'));
   } catch (e) {
     console.warn(e);
-    notice('This browser has no WebGL 2, so the map is simplified.');
+    notice(tr('This browser has no WebGL 2, so the map is simplified.'));
   }
   const q = new URLSearchParams(location.search);
   if (FIELD_ORDER.includes(q.get('field'))) app.field = q.get('field');
 
   const [coast, catalogue] = await Promise.all([
-    fetch('/data/coast.json').then((r) => r.json()), net.getJson('catalogue', {}, { shared: true }), terrain(true, true)]);
+    fetch('/data/coast.json').then((r) => r.json()), net.getJson('catalogue', spoken, { shared: true }), terrain(true, true)]);
   scene?.setCoast(coast);
   app.coast = unpackCoast(coast);
   app.catalogue = catalogue;
