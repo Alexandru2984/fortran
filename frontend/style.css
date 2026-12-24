@@ -13,7 +13,7 @@
   color-scheme: dark;
   --night: 1;
   --paper: #10181c; --ink: #d3dbd5; --sea: #15272f; --land: #3b3727; --coast: #a09468; --contour: #8fb0bd;
-  --cold: #7fa8f0; --warm: #f07f70; --accent: #e27ab4; --streak: #dfe9e6;
+  --cold: #6d98e4; --warm: #f07f70; --accent: #d665a4; --streak: #dfe9e6;
   --soft: #9aa8a8; --rule: #35444a; --fill: #1b262b; --on-ink: #10181c;
 }
 @media (prefers-color-scheme: dark) {
@@ -21,7 +21,7 @@
     color-scheme: dark;
     --night: 1;
     --paper: #10181c; --ink: #d3dbd5; --sea: #15272f; --land: #3b3727; --coast: #a09468; --contour: #8fb0bd;
-    --cold: #7fa8f0; --warm: #f07f70; --accent: #e27ab4; --streak: #dfe9e6;
+    --cold: #6d98e4; --warm: #f07f70; --accent: #d665a4; --streak: #dfe9e6;
     --soft: #9aa8a8; --rule: #35444a; --fill: #1b262b; --on-ink: #10181c;
   }
 }

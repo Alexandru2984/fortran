@@ -26,6 +26,11 @@ function timeTicks(a, b) {
   return out;
 }
 
+/** What there is to see on each kind of planet. */
+export const CLIMATE = {
+  earth: { warmth: true, water: true }, water: { warmth: true, water: true }, mars: { warmth: true, water: false }, gas: { warmth: false, water: false },
+};
+
 const DIALS = {
   rotation: { step: 0.05, show: (v) => `${v.toFixed(2)} ×` },
   sun: { step: 0.01, show: (v) => `${Math.round(v * 100)}%` },
@@ -115,12 +120,17 @@ export class Panels {
     $('planet-text').textContent = live
       ? 'Everybody sees this one. It has been running on the server since the last reset, one model hour every two seconds. Touch any tool or dial and you get a private copy.'
       : 'Only you can see and change this planet. It is deleted after 40 minutes without a visit.';
+    if (this.app.tab === 'bulletin') this.bulletin();
   }
 
   onFrame({ meta }) {
     const { app } = this;
     const s = meta.stats;
     const cell = (k, v) => { $(k).textContent = v; };
+    const has = CLIMATE[meta.surface];
+    $('s-temp').parentNode.hidden = !has.warmth;
+    for (const k of ['s-rain', 's-ice']) $(k).parentNode.hidden = !has.water;
+    for (const k of ['sun', 'co2', 'decl']) for (const e of [$(`dial-${k}`), $(`out-${k}`), document.querySelector(`[for=dial-${k}]`)]) e.hidden = !has.warmth;
     cell('s-temp', `${num(s.temp, 1)} °C`);
     cell('s-wind', `${num(s.wind)} m/s`);
     cell('s-rain', `${num(s.rain, 1)} mm/day`);
@@ -243,11 +253,11 @@ export class Panels {
     $('place-empty').hidden = true;
     $('place-body').hidden = false;
     $('place-title').textContent = near && near[0] < 600 ? (near[0] < 120 ? near[1].name : `${num(near[0])} km from ${near[1].name}`) : deg(r.lat, r.lon);
-    $('place-where').textContent = `${near && near[0] < 600 ? `${deg(r.lat, r.lon)}. ` : ''}${r.land > 0.5 ? `Land, ${num(Math.max(0, r.elevation))} m above the sea.` : r.ice > 50 ? 'Frozen sea.' : 'Open water.'}`;
-    const rows = [['Air', `${num(r.air, 1)} °C`], ['Ground or sea', `${num(r.surface, 1)} °C`],
-      ['Dew point', `${num(r.dew, 1)} °C`], ['Humidity', `${num(r.humidity)}%`],
-      ['Wind aloft', `${COMPASS[Math.round(r.from / 22.5) % 16]} ${num(r.wind, 1)} m/s`], ['500 hPa height', `${num(r.height)} m`],
-      ['Rain', `${num(r.rain, 2)} mm/h`], ['Cloud', `${num(r.cloud)}%`]];
+    $('place-where').textContent = `${near && near[0] < 600 ? `${deg(r.lat, r.lon)}. ` : ''}${this.ground(r)}`;
+    const has = CLIMATE[this.app.frame.meta.surface];
+    const rows = [['Wind aloft', `${COMPASS[Math.round(r.from / 22.5) % 16]} ${num(r.wind, 1)} m/s`], [has.water ? '500 hPa height' : 'Height of the layer', `${num(r.height)} m`]];
+    if (has.warmth) rows.unshift(['Air', `${num(r.air, 1)} °C`], [has.water ? 'Ground or sea' : 'Ground', `${num(r.surface, 1)} °C`]);
+    if (has.water) rows.push(['Dew point', `${num(r.dew, 1)} °C`], ['Humidity', `${num(r.humidity)}%`], ['Rain', `${num(r.rain, 2)} mm/h`], ['Cloud', `${num(r.cloud)}%`]);
     if (r.ash > 0.05) rows.push(['Ash, optical depth', num(r.ash, 1)]);
     $('place-now').replaceChildren(...rows.map(([k, v]) => el('div', {}, el('dt', {}, k), el('dd', {}, v))));
 
@@ -268,9 +278,17 @@ export class Panels {
     }
     const f = { x, xTicks: timeTicks(x[0], x.at(-1)), xFormat: when, height: 96 };
     $('barograph').replaceChildren(
-      lineChart({ ...f, title: '500 hPa height', unit: 'm', digits: 0, series: [{ name: 'height', y: h.height }] }),
-      lineChart({ ...f, title: 'Air temperature', unit: '°C', series: [{ name: 'air', y: h.air }] }),
-      lineChart({ ...f, title: 'Rain', unit: 'mm/h', digits: 2, zero: true, series: [{ name: 'rain', y: h.rain }] }));
+      lineChart({ ...f, title: has.water ? '500 hPa height' : 'Height of the layer', unit: 'm', digits: 0, series: [{ name: 'height', y: h.height }] }),
+      has.warmth ? lineChart({ ...f, title: 'Air temperature', unit: '°C', series: [{ name: 'air', y: h.air }] })
+        : lineChart({ ...f, title: 'Wind', unit: 'm/s', zero: true, series: [{ name: 'wind', y: h.wind }] }),
+      has.water ? lineChart({ ...f, title: 'Rain', unit: 'mm/h', digits: 2, zero: true, series: [{ name: 'rain', y: h.rain }] }) : '');
+  }
+
+  ground(r) {
+    const { surface } = this.app.frame.meta;
+    if (surface === 'gas') return 'Cloud tops. There is no ground below.';
+    if (surface === 'mars') return `${num(Math.abs(r.elevation))} m ${r.elevation < 0 ? 'below' : 'above'} the reference level.`;
+    return r.land > 0.5 ? `Land, ${num(Math.max(0, r.elevation))} m above the sea.` : r.ice > 50 ? 'Frozen sea.' : 'Open water.';
   }
 
   async forecast() {
@@ -285,13 +303,15 @@ export class Panels {
     const x = meta.growth.map((_, i) => i / 4);
     const plot = (title, unit, key, digits, o = {}) => lineChart({ title, unit, x, digits, height: 110, xName: 'Day', xFormat: (v) => `+${num(v, v % 1 ? 2 : 0)}`,
       series: [...meta.plume[key].slice(1).map((y) => ({ y, tone: 'faint' })), { name: 'main run', y: meta.plume[key][0] }], ...o });
-    const last = meta.plume.air.map((m) => m.at(-1));
+    const has = CLIMATE[app.frame.meta.surface];
+    const [measure, unit] = has.warmth ? ['air', '°C'] : ['wind', 'm/s'];
+    const last = meta.plume[measure].map((m) => m.at(-1));
     const gap = Math.max(...last) - Math.min(...last);
     const rainy = meta.plume.rain.filter((m) => m.some((v) => v > 0.2)).length;
     $('plume').replaceChildren(
-      el('p', {}, `Six runs, each started from slightly different weather. After five days they disagree by ${num(gap, 1)} °C here. `
-        + `${rainy === 0 ? 'None of them brings rain.' : rainy === meta.members ? 'All of them bring rain.' : `${rainy} of ${meta.members} ${rainy === 1 ? 'brings' : 'bring'} rain.`}`),
-      plot('Air temperature', '°C', 'air', 1), plot('Wind aloft', 'm/s', 'wind', 1, { zero: true }), plot('Rain', 'mm/h', 'rain', 2, { zero: true }),
+      el('p', {}, `Six runs, each started from slightly different weather. After five days they disagree by ${num(gap, 1)} ${unit} here.${
+        !has.water ? '' : rainy === 0 ? ' None of them brings rain.' : rainy === meta.members ? ' All of them bring rain.' : ` ${rainy} of ${meta.members} ${rainy === 1 ? 'brings' : 'bring'} rain.`}`),
+      has.warmth ? plot('Air temperature', '°C', 'air', 1) : '', plot('Wind aloft', 'm/s', 'wind', 1, { zero: true }), has.water ? plot('Rain', 'mm/h', 'rain', 2, { zero: true }) : '',
       lineChart({ title: 'Disagreement over the whole planet', unit: 'm', x, digits: 0, zero: true, height: 96, xName: 'Day',
         xFormat: (v) => `+${num(v, v % 1 ? 2 : 0)}`, series: [{ name: 'spread', y: meta.growth }] }),
       el('p', { class: 'small' }, `The magenta lines on the map are the ${num(meta.level / 10)} dam contour of every run on day 5. Where they fan out, the forecast is a guess.`),

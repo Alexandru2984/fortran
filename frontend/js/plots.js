@@ -30,6 +30,12 @@ export function ticks(lo, hi, n = 4) {
   return out;
 }
 
+/** The fewest decimals that write the step between ticks exactly. */
+function decimals(t) {
+  const step = t.length > 1 ? Math.abs(t[1] - t[0]) : 1;
+  return [0, 1, 2].find((d) => Math.abs(step * 10 ** d - Math.round(step * 10 ** d)) < 1e-6 && step * 10 ** d > 0.5) ?? 3;
+}
+
 const format = (v, d) => (v === null || v === undefined || Number.isNaN(v) ? '–' : v.toLocaleString('en-GB',
   { minimumFractionDigits: d, maximumFractionDigits: d }));
 
@@ -59,10 +65,11 @@ export function lineChart({ title, unit = '', x, series, height = 120, xName = '
 
   const root = svg('svg', { viewBox: `0 0 ${W} ${H}`, class: 'plot', role: 'img', 'aria-label': `${title}${unit ? `, ${unit}` : ''}` });
   const yTicks = log ? [-3, -2, -1, 0, 1, 2, 3].map((p) => 10 ** p).filter((v) => v >= lo && v <= hi) : ticks(lo, hi, H < 110 ? 2 : 3);
+  const yDecimals = decimals(yTicks);
   for (const v of yTicks) {
     root.append(svg('line', { x1: m.l, x2: W - m.r, y1: Y(v), y2: Y(v), class: v === 0 ? 'axis' : 'grid' }));
     root.append(svg('text', { x: m.l - 5, y: Y(v) + 3.5, class: 'num', 'text-anchor': 'end' },
-      log ? `10${['⁻³', '⁻²', '⁻¹', '⁰', '¹', '²', '³'][Math.round(Math.log10(v)) + 3]}` : format(v, Math.abs(v) < 10 && v % 1 ? 1 : 0)));
+      log ? `10${['⁻³', '⁻²', '⁻¹', '⁰', '¹', '²', '³'][Math.round(Math.log10(v)) + 3]}` : format(v, yDecimals).replace('-', '−')));
   }
   for (const v of xTicks || ticks(x[0], x[x.length - 1], 5)) {
     root.append(svg('line', { x1: X(v), x2: X(v), y1: H - m.b, y2: H - m.b + 3, class: 'axis' }));

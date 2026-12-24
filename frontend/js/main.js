@@ -6,7 +6,7 @@ import { Scene, pack, sample } from './scene.js';
 import { Streaks, Annotations } from './overlay.js';
 import { FIELD_ORDER, field as fieldInfo, theme as readTheme, colour } from './palette.js';
 import { el } from './plots.js';
-import { Panels } from './panels.js';
+import { Panels, CLIMATE } from './panels.js';
 import { Challenge } from './challenge.js';
 
 const $ = (id) => document.getElementById(id);
@@ -69,7 +69,7 @@ export function failure(e) {
   if (e.code === 'gone') {
     net.setWorld('');
     show('live');
-    notice('Your planet was idle for 40 minutes and has been deleted. This is the public one.');
+    notice('Your planet is gone: it was idle for 40 minutes, or you started three newer ones. This is the public planet.');
   } else notice(e.message);
 }
 
@@ -106,8 +106,24 @@ export function present(frame, ms = 0) {
   duration = ms;
   dirty = true;
   if (!scene) flat(frame);
+  if (adapt.surface !== frame.meta.surface) adapt(frame.meta.surface);
   clock();
   panels.onFrame(frame);
+}
+
+/** Offer only what the planet has: no ice on Jupiter, no rain on Mars. */
+function adapt(surface) {
+  adapt.surface = surface;
+  const has = CLIMATE[surface];
+  const dry = ['water', 'ice'];
+  const gone = { field: [...(has.water ? [] : dry), ...(has.warmth ? [] : ['temp'])], tool: [...(has.water ? [] : ['wet', 'dry', 'ice']), ...(has.warmth ? [] : ['heat', 'cold'])] };
+  for (const b of $('fields').children) {
+    b.hidden = gone.field.includes(b.value);
+    if (b.value === 'synoptic') b.textContent = has.water ? fieldInfo('synoptic').short : 'Chart';
+  }
+  for (const b of $('tools').querySelectorAll('button')) b.hidden = gone.tool.includes(b.value);
+  if (gone.tool.includes(app.tool)) setTool(app.tool);
+  if (gone.field.includes(app.field)) setField('synoptic');
 }
 
 function clock() {
@@ -130,6 +146,7 @@ function legend() {
   const key = app.difference && app.frame.layers.d ? 'diff' : meta.field;
   const [lo, hi] = range(app.frame);
   const stamp = `${key} ${lo} ${hi}`;
+  document.querySelector('.legend-box').hidden = key === 'synoptic' && !CLIMATE[meta.surface].water;
   if (legend.key === stamp) return;
   legend.key = stamp;
   const f = fieldInfo(key);
@@ -445,7 +462,10 @@ function wire() {
     if (e.key === ' ' && e.target.tagName !== 'BUTTON' && e.target.tagName !== 'SUMMARY') {
       e.preventDefault();
       if (app.mode === 'own') setPlaying(!app.playing);
-    } else if (e.key >= '1' && e.key <= '8') setField(FIELD_ORDER[Number(e.key) - 1]);
+    } else if (e.key >= '1' && e.key <= '8') {
+      const b = $('fields').children[Number(e.key) - 1];
+      if (!b.hidden) b.click();
+    }
     else if (e.key === 'g') $('globe').click();
     else if (e.key === '+' || e.key === '=') $('zoom-in').click();
     else if (e.key === '-') $('zoom-out').click();

@@ -284,6 +284,10 @@ def planets():
     check(0 < r1 < 5 and m["twin_rms"] > 3 * r1, f"the butterfly matters ({r1} m, then {m['twin_rms']} m)")
     b.post("/api/world/butterfly", off=1)
     check("twin_rms" not in frame(b.get("/api/frame")[2])[0], "butterfly off")
+    for scenario, absent in (("mars", {"rain", "ice", "dew"}), ("jupiter", {"rain", "air", "surface"})):
+        b.new(scenario, 5)
+        p = json.loads(b.get("/api/point", lat=10, lon=20)[2])
+        check(not absent & p.keys() and {"wind", "height", "ash"} <= p.keys(), f"{scenario} reports only what it has")
     s, _, t = a.get("/api/terrain")
     check(s == 200 and t[:4] == b"FWX1", "terrain")
 

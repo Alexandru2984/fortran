@@ -273,11 +273,17 @@ contains
     type(report) :: r
     r = point_report(w, la, lo)
     call o%kv_num('lat', la, 2); call o%kv_num('lon', lo, 2)
-    call o%kv_num('air', r%air, 1); call o%kv_num('surface', r%surface, 1); call o%kv_num('dew', r%dew, 1)
-    call o%kv_num('humidity', r%humidity, 0); call o%kv_num('height', r%height, 0)
+    ! What a planet does not have is left out: gas giants have no ground, Mars has no rain.
+    if (w%b%thermo) then
+      call o%kv_num('air', r%air, 1); call o%kv_num('surface', r%surface, 1)
+    end if
+    if (w%b%moist) then
+      call o%kv_num('dew', r%dew, 1); call o%kv_num('humidity', r%humidity, 0)
+      call o%kv_num('rain', r%rain, 2); call o%kv_num('cloud', 100 * r%cloud, 0); call o%kv_num('ice', 100 * r%ice, 0)
+    end if
+    call o%kv_num('height', r%height, 0)
     call o%kv_num('wind', r%wind, 1); call o%kv_num('from', r%from_deg, 0)
-    call o%kv_num('rain', r%rain, 2); call o%kv_num('cloud', 100 * r%cloud, 0)
-    call o%kv_num('ash', r%ash, 2); call o%kv_num('ice', 100 * r%ice, 0)
+    call o%kv_num('ash', r%ash, 2)
     call o%kv_num('elevation', r%elevation, 0); call o%kv_num('land', r%land, 2)
   end subroutine put_report
 
