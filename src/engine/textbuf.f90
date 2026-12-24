@@ -26,10 +26,14 @@ module textbuf
 contains
 
   !> The same words in the language wanted.
+  !>
+  !> Functions here never return `character(:), allocatable`. gfortran keeps the length of such a
+  !> result in a static variable of the caller, which all threads share: two requests at the same
+  !> moment could mix up their lengths and read or write past the text.
   pure function say(lang, en, ro) result(s)
     integer, intent(in) :: lang
     character(*), intent(in) :: en, ro
-    character(:), allocatable :: s
+    character(merge(len(ro), len(en), lang == LANG_RO)) :: s
     if (lang == LANG_RO) then
       s = ro
     else

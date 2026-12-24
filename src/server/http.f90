@@ -260,7 +260,7 @@ contains
 
   pure function status_text(code) result(s)
     integer, intent(in) :: code
-    character(:), allocatable :: s
+    character(35) :: s
     select case (code)
     case (200); s = '200 OK'
     case (304); s = '304 Not Modified'

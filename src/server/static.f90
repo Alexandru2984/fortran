@@ -21,7 +21,7 @@ contains
 
   pure function content_type(p) result(t)
     character(*), intent(in) :: p
-    character(:), allocatable :: t
+    character(32) :: t
     integer :: k
     k = index(p, '.', back=.true.)
     t = ''

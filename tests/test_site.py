@@ -152,6 +152,13 @@ for script in ("index", "cum-functioneaza"):
     sources = [a["src"] for a in pages[f"ro/{script}"].all("script") if "src" in a]
     check(sources[0] == "/js/ro.js", f"ro/{script}: the table loads first")
 
+# See say() in textbuf.f90: such a result is not safe when several threads call the function.
+for source in (ROOT.parent / "src").glob("*/*.f90"):
+    code = source.read_text()
+    for name, result in re.findall(r"^ *(?:pure |elemental |recursive )*function (\w+)\([^)]*\) result\((\w+)\)", code, re.M):
+        body = re.search(rf"function {name}\(.*?end function {name}\b", code, re.S).group(0)
+        check(not re.search(rf"character\(:\)[^\n]*:: [^\n]*\b{result}\b", body), f"{source.name}: {name}() returns text of deferred length")
+
 for p in problems:
     print("FAILED:", p)
 print(f"site: {count - len(problems)} of {count} checks passed")

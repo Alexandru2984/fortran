@@ -310,7 +310,7 @@ contains
       if (status == PARSE_MORE) return
       if (status /= PARSE_OK) then
         ! The stream can no longer be trusted: answer and hang up.
-        call fail(c%rsp, status, 'request', status_text(status))
+        call fail(c%rsp, status, 'request', trim(status_text(status)))
         c%req = request(); c%close_after = .true.; c%n = 0
         call respond(k, now)
         return
@@ -360,7 +360,7 @@ contains
     character(2), parameter :: NL = achar(13) // achar(10)
     associate (c => conn(k), h => conn(k)%head, p => conn(k)%rsp)
       call h%reset(1500)
-      call h%put('HTTP/1.1 ' // status_text(p%status) // NL)
+      call h%put('HTTP/1.1 ' // trim(status_text(p%status)) // NL)
       call h%put('Content-Type: ' // trim(p%ctype) // NL)
       call h%put('Content-Length: '); call h%int(p%body%n); call h%put(NL)
       call h%put('Cache-Control: ' // trim(p%cache) // NL)

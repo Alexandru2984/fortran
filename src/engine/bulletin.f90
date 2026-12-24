@@ -228,8 +228,8 @@ contains
 
   pure function capital(a) result(s)
     character(*), intent(in) :: a
-    character(:), allocatable :: s
-    s = trim(a)
+    character(len_trim(a)) :: s
+    s = a
     if (len(s) > 0) then
       if (s(1:1) >= 'a' .and. s(1:1) <= 'z') s(1:1) = achar(iachar(s(1:1)) - 32)
     end if

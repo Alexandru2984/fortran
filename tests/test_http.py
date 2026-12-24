@@ -483,6 +483,9 @@ def languages():
     check(v.get("/api/card.png", id=card["id"], lang="ro")[2] != v.get("/api/card.png", id=card["id"])[2], "card chart in Romanian")
     s, h, b = v.get("/ro/p/000000000000")
     check(s == 404 and "nu mai există" in b.decode(), "unknown card in Romanian")
+    with cf.ThreadPoolExecutor(8) as pool:              # pages of different lengths at the same moment
+        answers = list(pool.map(lambda n: Visitor(f"198.51.107.{n}").get("/ro/p/0" if n % 2 else "/p/0")[2], range(160)))
+    check(len(set(answers[::2])) == 1 == len(set(answers[1::2])), "requests at the same time do not mix their texts")
     check(v.get("/ro/p/../../etc/passwd")[0] == 404 and v.ask("POST", "/ro" + card["path"])[0] == 405, "Romanian card routes")
     for path, words in (("/ro/", "Planeta publică"), ("/ro/scenarii", "Zece planete"), ("/ro/cum-functioneaza", "Cum se face vremea")):
         s, h, b = v.get(path)

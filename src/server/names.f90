@@ -22,7 +22,7 @@ contains
   !> Name number k, counted from 0; other numbers wrap around.
   pure function player_name(k) result(s)
     integer, intent(in) :: k
-    character(:), allocatable :: s
+    character(19) :: s
     integer :: m
     m = modulo(k, N_NAMES)
     s = trim(FIRST(m / N_WORDS + 1)) // ' ' // trim(SECOND(mod(m, N_WORDS) + 1))

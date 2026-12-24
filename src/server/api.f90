@@ -741,7 +741,7 @@ contains
       call p%body%key('top'); call p%body%put('[')
       do k = 1, n
         if (k > 1) call p%body%put(',')
-        call p%body%put('{'); call p%body%kv_str('name', player_name(top(k)%name)); call p%body%kv_num('km', top(k)%km, 0)
+        call p%body%put('{'); call p%body%kv_str('name', trim(player_name(top(k)%name))); call p%body%kv_num('km', top(k)%km, 0)
         call p%body%put('}')
       end do
       call p%body%put(']')
@@ -791,7 +791,7 @@ contains
       call p%body%kv_int('points', points); call p%body%kv_num('beaten', beaten, 0)
       call p%body%kv_num('persistence_km', daily%persist_km, 0); call p%body%kv_int('guesses', daily%guesses)
       call p%body%kv_int('counted', merge(1, 0, counted)); call p%body%kv_str('key', daily%key)
-      call p%body%kv_str('name', player_name(name)); call p%body%kv_int('rank', rank); call put_top(daily%n, daily%top)
+      call p%body%kv_str('name', trim(player_name(name))); call p%body%kv_int('rank', rank); call put_top(daily%n, daily%top)
       call p%body%kv_int('frames', DAILY_ALL)
       call p%body%key('histogram'); call p%body%nums(real(daily%histogram, dp), 0)
       call p%body%key('lat'); call p%body%nums(daily%tlat, 1); call p%body%key('lon'); call p%body%nums(daily%tlon, 1)

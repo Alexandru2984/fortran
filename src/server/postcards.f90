@@ -55,7 +55,7 @@ contains
   pure function path(k, ending) result(p)
     integer, intent(in) :: k
     character(*), intent(in) :: ending
-    character(:), allocatable :: p
+    character(len_trim(folder) + 11 + len(ending)) :: p
     character(4) :: n
     write (n, '(i4.4)') k
     p = trim(folder) // '/card-' // n // '.' // ending
