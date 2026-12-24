@@ -549,12 +549,13 @@ def exhaustion():
             check(ok and time.time() - t < 5, f"idle connections do not lock others out ({time.time() - t:.1f} s)")
             for s in idle:
                 s.close()
-            g = Visitor("198.51.100.11", port)
-            g.new()
+            greedy = [Visitor("198.51.100.11", port) for _ in range(3)]     # one planet alone may cost less than what is refilled
+            for g in greedy:
+                g.new()
             seen, codes = set(), set()
             for _ in range(60):
-                with cf.ThreadPoolExecutor(8) as pool:
-                    answers = [j.result() for j in [pool.submit(g.post, "/api/world/step", n=24) for _ in range(8)]]
+                with cf.ThreadPoolExecutor(9) as pool:
+                    answers = [j.result() for j in [pool.submit(greedy[k % 3].post, "/api/world/step", n=24) for k in range(9)]]
                 seen |= {a[0] for a in answers}
                 codes |= {json.loads(a[2])["error"] for a in answers if a[0] == 429}
                 if "budget" in codes:
