@@ -2,6 +2,7 @@ build/
 build-*/
 data/scenarios.bin
 state/
+logs/
 node_modules/
 *.o
 *.mod
