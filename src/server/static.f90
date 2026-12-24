@@ -34,6 +34,8 @@ contains
     case ('.webmanifest'); t = 'application/manifest+json'
     case ('.svg');         t = 'image/svg+xml'
     case ('.png');         t = 'image/png'
+    case ('.webp');        t = 'image/webp'
+    case ('.jpg');         t = 'image/jpeg'
     case ('.woff2');       t = 'font/woff2'
     case ('.txt');         t = 'text/plain; charset=utf-8'
     case ('.xml');         t = 'application/xml'

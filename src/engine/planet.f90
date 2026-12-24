@@ -25,7 +25,7 @@ module planet
     real(dp) :: solar = 1361.0_dp            !< W/m2
     real(dp) :: decl = 0.0_dp                !< solar declination, degrees
     real(dp) :: co2 = 420.0_dp               !< ppm
-    real(dp) :: olr_a = 212.0_dp, olr_b = 2.09_dp
+    real(dp) :: olr_a = 220.0_dp, olr_b = 2.09_dp
     real(dp) :: tick = 3600.0_dp             !< seconds per physics step
     integer :: nsub = 3                      !< dynamical steps per tick
     real(dp) :: relax_days = 12.0_dp, drag_days = 9.0_dp

@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>How Fortran Weather works: equations, tests and limits</title>
+<meta name="description" content="A spectral shallow-water model in Fortran with sun, water and ice. How it computes the weather, how it is tested against the Williamson cases, and where it is wrong.">
+<link rel="canonical" href="https://fortran.micutu.com/how-it-works">
+<meta name="theme-color" content="#f3f5f1">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/img/icon-180.png">
+<link rel="manifest" href="/manifest.json">
+<link rel="preload" href="/fonts/archivo.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/style.css">
+<script type="module" src="/js/how.js"></script>
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Fortran Weather">
+<meta property="og:url" content="https://fortran.micutu.com/how-it-works">
+<meta property="og:title" content="How Fortran Weather works: equations, tests and limits">
+<meta property="og:description" content="A spectral shallow-water model in Fortran with sun, water and ice. How it computes the weather, how it is tested against the Williamson cases, and where it is wrong.">
+<meta property="og:image" content="https://fortran.micutu.com/api/chart.png">
+<meta name="twitter:card" content="summary_large_image">
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"TechArticle","headline":"How the weather is made","url":"https://fortran.micutu.com/how-it-works","author":{"@type":"Person","name":"Dragne Alexandru Mihai"},"image":"https://fortran.micutu.com/api/chart.png","about":["Shallow water equations","Spectral method","Fortran","Numerical weather prediction"]}
+</script>
+</head>
+<body class="page">
+<header class="top">
+  <a class="brand" href="/">Fortran Weather</a>
+  <nav aria-label="Site">
+    <a href="/how-it-works" aria-current="page">How it works</a>
+    <a href="/scenarios">Scenarios</a>
+    <a href="/developers">API</a>
+    <a href="https://github.com/Alexandru2984/fortran">Source</a>
+  </nav>
+</header>
+<main class="prose">
+  <h1>How the weather is made</h1>
+  <p class="lead">The planet on the front page is computed while you look at it. Every two seconds a Fortran program on one small server moves the air forward by an hour. This page says what it computes, how you can tell it is right, and where it is wrong.</p>
+
+  <h2>Reading the map</h2>
+  <p>The map shows one layer of air about 5.5 km up, in the middle of the weather. Forecasters have drawn this layer since the 1940s because it steers the storms below it.</p>
+  <dl class="terms">
+    <div><dt>Thin lines</dt><dd>Height of the 500 hPa level in tens of metres. The wind blows along them, and faster where they crowd together.</dd></div>
+    <div><dt><b class="low">L</b> and <b class="high">H</b></dt><dd>Centres of low and high pressure. Air turns anticlockwise around a low in the north and clockwise in the south.</dd></div>
+    <div><dt>Blue line with triangles</dt><dd>A cold front. The triangles point where the cold air is going.</dd></div>
+    <div><dt>Red line with half circles</dt><dd>A warm front, with warm air pushing the way the half circles point.</dd></div>
+    <div><dt>Moving streaks</dt><dd>Wind. Longer streaks are stronger wind.</dd></div>
+    <div><dt>Names</dt><dd>Lows that last get the name of somebody who made weather prediction or Fortran possible, with their strongest wind.</dd></div>
+  </dl>
+
+  <h2>The planet right now</h2>
+  <p>Read from the public planet when you opened this page. Westerly winds in both middle latitudes with easterlies between them are not prescribed. They appear because the planet turns and the tropics are warmer than the poles.</p>
+  <div class="live" id="live"><p class="small">The charts here need JavaScript.</p></div>
+
+  <h2>The equations</h2>
+  <p>The core solves the shallow-water equations on a rotating sphere: how fast the air spins (vorticity), how fast it spreads out (divergence), and how thick the layer is. They contain the jet streams, the long waves that steer storms, and gravity waves.</p>
+  <p>Instead of a grid of boxes the model uses spherical harmonics, the sphere's version of sine waves, up to 42 waves around the globe (T42). Derivatives are then exact, and the poles need no special care. Products such as wind times vorticity are computed on a grid of 128 by 64 points, about 300 km apart. The European Centre's first operational model in 1979 was a grid model, and it switched to this spectral method in 1983.</p>
+  <p>One model hour takes three time steps of 20 minutes. Fast gravity waves are treated implicitly, which is what allows steps that long. Heat, moisture and ash travel with the wind by following each parcel back to where it came from.</p>
+
+  <h2>Sun, water and ice</h2>
+  <p>Dry air alone would run down in a few weeks. A compact energy budget keeps it going:</p>
+  <ul>
+    <li>Sunlight depends on latitude and season. Cloud, ice and ash reflect part of it.</li>
+    <li>The ground and the air send heat back to space, less of it when there is more carbon dioxide.</li>
+    <li>Warm water evaporates. Where air rises over mountains, along fronts or over warm sea, the vapour rains out and warms the air.</li>
+    <li>Warm columns of air are thicker than cold ones. That tilt drives the jets.</li>
+    <li>Sea freezes below −1 °C and white ice keeps itself cold. This is why the Snowball scenario is hard to escape.</li>
+  </ul>
+  <p>Your tools change these same quantities and nothing else. A volcano adds ash, and the wind, the shade and the cooling follow. Nothing on the map is drawn in by hand.</p>
+
+  <h2>How we know the core is right</h2>
+  <p>Atmosphere models have been checked against the same set of problems since Williamson and colleagues published it in 1992. The tests run on every change to the code.</p>
+  <div class="scroll"><table>
+    <thead><tr><th scope="col">Test</th><th scope="col">Expected</th><th scope="col">This model</th></tr></thead>
+    <tbody>
+      <tr><th scope="row">Case 2: steady flow, height error after 5 days</th><td>0</td><td>1 × 10<sup>−15</sup></td></tr>
+      <tr><th scope="row">Case 6: four-lobed wave, change in mass after 7 days</th><td>0</td><td>2 × 10<sup>−16</sup></td></tr>
+      <tr><th scope="row">Case 6: change in energy after 7 days</th><td>small</td><td>0.007%</td></tr>
+      <tr><th scope="row">Case 6: eastward drift of the wave, degrees per day</th><td>just under 12.2</td><td>11.3</td></tr>
+      <tr><th scope="row">Mountains, moisture, sun: heat gained in 20 days against the radiation budget</th><td>0 W/m²</td><td>−2 W/m²</td></tr>
+    </tbody>
+  </table></div>
+  <p>12.2 degrees per day is the exact answer for air that cannot spread out. Real air can, which slows the wave a little.</p>
+  <p>You can run case 6 yourself: it is the <a href="/?scenario=rossby">Rossby-Haurwitz wave</a>.</p>
+
+  <h2>Forecasts and butterflies</h2>
+  <p>The forecast for a place runs the whole planet several times from slightly different starting winds. Where the runs agree you can trust them, and where they fan out nobody knows. The butterfly tool does the same with a single twin: one small puff of wind and nothing else. On the January planet the average gap between the twins grows from about 0.3 metres after 6 days to between 8 and 31 metres after 24 (six runs).</p>
+
+  <h2>Where it is wrong</h2>
+  <ul>
+    <li>One layer cannot hold a thunderstorm, a tornado or a sea breeze. The shortest wave this one can hold is about 950 km long.</li>
+    <li>Tropical cyclones are the right idea at the wrong size. Warm water feeds them by a rule, because the grid is too coarse for an eye.</li>
+    <li>Continents are not cold enough in winter. Siberia in January should be near −30 °C, and here it is closer to −10 °C.</li>
+    <li>Only the public planet has a calendar. On your own planet the season stays where the dial puts it.</li>
+    <li>This is not a forecast for the real Earth. It starts from its own weather and knows nothing about today's.</li>
+  </ul>
+
+  <h2>Why Fortran</h2>
+  <p>Weather prediction and Fortran grew up together, and most of the large models are still written in it. Here Fortran does more than usual. The model, the web server, the JSON, the shipping forecast, and the encoders that write the PNG and GIF charts are all Fortran, about 6,000 lines plus the tables for coasts and relief, with no libraries besides the compiler's own. The browser only draws.</p>
+  <p>One time step takes under a millisecond on one processor core. The <a href="https://github.com/Alexandru2984/fortran">source is on GitHub</a>, and the <a href="/developers">interface</a> is open to your own programs.</p>
+  <p class="go"><a href="/">Back to the planet</a></p>
+</main>
+</body>
+</html>

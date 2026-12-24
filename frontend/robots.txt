@@ -1,5 +1,5 @@
 User-agent: *
-Allow: /
+Allow: /api/chart.png
 Disallow: /api/
 
 Sitemap: https://fortran.micutu.com/sitemap.xml

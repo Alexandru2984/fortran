@@ -1,6 +1,7 @@
 // The side panel: planet, place, analysis, bulletin. The daily challenge has its own file.
 
 import { el, lineChart, bars } from './plots.js';
+import { zonalCharts, spectrumChart } from './climate.js';
 import { wrap } from './view.js';
 
 const $ = (id) => document.getElementById(id);
@@ -317,21 +318,7 @@ export class Panels {
           { name: 'Heat radiated', value: a.energy.outgoing }] }),
         el('p', { class: 'small' }, `The planet is ${a.energy.imbalance >= 0 ? 'gaining' : 'losing'} ${num(Math.abs(a.energy.imbalance), 1)} W/m². Outside the equinoxes most of that goes into or out of the ocean.`));
       }
-      const order = [...a.zonal.lat.keys()].reverse();
-      const x = order.map((i) => a.zonal.lat[i]);
-      const f = { x, xName: 'Latitude', xTicks: [-60, -30, 0, 30, 60], xFormat: (v) => (Math.abs(v) < 0.05 ? '0°' : `${num(Math.abs(v))}°${v > 0 ? 'N' : 'S'}`), height: 110 };
-      out.push(
-        lineChart({ ...f, title: 'West wind by latitude', unit: 'm/s', series: [{ name: 'west wind', y: order.map((i) => a.zonal.wind[i]) }] }),
-        lineChart({ ...f, title: 'Temperature by latitude', unit: '°C', series: [{ name: 'temperature', y: order.map((i) => a.zonal.temp[i]) }] }),
-        ...(a.zonal.rain.some((v) => v > 0.01)
-          ? [lineChart({ ...f, title: 'Rain by latitude', unit: 'mm/day', zero: true, series: [{ name: 'rain', y: order.map((i) => a.zonal.rain[i]) }] })] : []));
-      const n = a.spectrum.rotational.map((_, i) => i + 1).slice(0, 40);
-      const rot = a.spectrum.rotational.slice(0, 40);
-      const ref = n.map((k) => (k >= 8 && k <= 34 ? rot[7] * 1.8 * (k / 8) ** -3 : NaN));
-      out.push(lineChart({ title: 'Kinetic energy by scale', unit: 'm²/s²', x: n, log: 'both', height: 170, min: 1e-3, max: 300,
-        xTicks: [1, 2, 5, 10, 20, 40], xName: 'Wavenumber',
-        series: [{ name: 'spinning flow', y: rot }, { name: 'spreading flow', y: a.spectrum.divergent.slice(0, 40), tone: 'second' }, { y: ref, tone: 'ref' }],
-        note: 'Large weather systems on the left, small ones on the right. The dotted line falls with the third power of the wavenumber, as in the real atmosphere at these scales.' }));
+      out.push(...zonalCharts(a), spectrumChart(a));
       if (a.cities) {
         out.push(el('figure', { class: 'chart' }, el('figcaption', {}, el('b', {}, 'Cities')), el('div', { class: 'scroll' },
           el('table', { class: 'cities' }, el('thead', {}, el('tr', {}, ...['', 'Air', 'Wind', 'Rain'].map((h) => el('th', { scope: 'col' }, h)))),

@@ -1,26 +1,41 @@
 [Unit]
-Description=Fortran Weather Simulation Engine API
-After=network-online.target
-Wants=network-online.target
+Description=Fortran Weather, model and API
+After=network.target
 
 [Service]
 Type=simple
-User=micu
-Group=micu
+# A throw-away account: no home, no groups, no other files than those below.
+DynamicUser=yes
+StateDirectory=fortran-canary
+StateDirectoryMode=0700
 WorkingDirectory=/srv/canary/fortran.micutu.com/app
 ExecStart=/srv/canary/fortran.micutu.com/app/build/fortran_server
+Environment=FORTRAN_BIND_ADDR=127.0.0.1 FORTRAN_PORT=8080 FORTRAN_WORKERS=4 OMP_WAIT_POLICY=passive
 Restart=on-failure
 RestartSec=5
 StandardOutput=journal
 StandardError=journal
 SyslogIdentifier=fortran-canary
 UMask=0077
+
+# This machine has other tenants.
+MemoryMax=768M
+MemorySwapMax=0
+TasksMax=64
+CPUQuota=400%
+CPUWeight=50
+LimitNOFILE=1024
+LimitCORE=0
+
 NoNewPrivileges=yes
 ProtectSystem=strict
 ProtectHome=yes
-ReadWritePaths=/srv/canary/fortran.micutu.com/app/logs
+ProtectProc=invisible
+ProcSubset=pid
+ProtectHostname=yes
 PrivateTmp=yes
 PrivateDevices=yes
+PrivateUsers=yes
 ProtectClock=yes
 ProtectKernelLogs=yes
 ProtectKernelTunables=yes
@@ -32,7 +47,12 @@ RestrictRealtime=yes
 LockPersonality=yes
 MemoryDenyWriteExecute=yes
 SystemCallArchitectures=native
-RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+SystemCallFilter=@system-service
+SystemCallFilter=~@privileged @resources @obsolete
+SystemCallErrorNumber=EPERM
+RestrictAddressFamilies=AF_INET
+SocketBindAllow=ipv4:tcp:8080
+SocketBindDeny=any
 CapabilityBoundingSet=
 AmbientCapabilities=
 RemoveIPC=yes

@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Fortran Weather API: run a planet from your own code</title>
+<meta name="description" content="Free HTTP API of a global weather model: start a planet, change it, step it forward, and read maps, forecasts, charts and films. No key needed.">
+<link rel="canonical" href="https://fortran.micutu.com/developers">
+<meta name="theme-color" content="#f3f5f1">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/img/icon-180.png">
+<link rel="manifest" href="/manifest.json">
+<link rel="preload" href="/fonts/archivo.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/style.css">
+<script type="module" src="/js/page.js"></script>
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Fortran Weather">
+<meta property="og:url" content="https://fortran.micutu.com/developers">
+<meta property="og:title" content="Fortran Weather API: run a planet from your own code">
+<meta property="og:description" content="Free HTTP API of a global weather model: start a planet, change it, step it forward, and read maps, forecasts, charts and films. No key needed.">
+<meta property="og:image" content="https://fortran.micutu.com/api/chart.png">
+<meta name="twitter:card" content="summary_large_image">
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"WebAPI","name":"Fortran Weather API","url":"https://fortran.micutu.com/developers","documentation":"https://fortran.micutu.com/developers","provider":{"@type":"Person","name":"Dragne Alexandru Mihai"}}
+</script>
+</head>
+<body class="page">
+<header class="top">
+  <a class="brand" href="/">Fortran Weather</a>
+  <nav aria-label="Site">
+    <a href="/how-it-works">How it works</a>
+    <a href="/scenarios">Scenarios</a>
+    <a href="/developers" aria-current="page">API</a>
+    <a href="https://github.com/Alexandru2984/fortran">Source</a>
+  </nav>
+</header>
+<main class="prose">
+  <h1>Run a planet from your own code</h1>
+  <p class="lead">Everything the front page does goes through a small HTTP interface that you can use too. It is free and needs no key. Pages on other sites may call it from the browser.</p>
+
+  <h2>Start here</h2>
+  <p>A chart of the public planet as it is now:</p>
+  <pre><code>curl -o now.png "https://fortran.micutu.com/api/chart.png?field=wind"</code></pre>
+  <p>Your own Mars, with a new dust storm, two days later:</p>
+  <pre><code>API=https://fortran.micutu.com/api
+W=$(curl -s -H "X-World: none" -d scenario=mars $API/world | jq -r .world)
+
+curl -s -o /dev/null -H "X-World: $W" -d "tool=volcano&amp;lat=18.6&amp;lon=-133.8" $API/world/brush
+curl -s -o /dev/null -H "X-World: $W" -d n=24 $API/world/step
+curl -s -o /dev/null -H "X-World: $W" -d n=24 $API/world/step
+curl -s -H "X-World: $W" "$API/point?lat=18.6&amp;lon=-133.8"
+curl -s -H "X-World: $W" -o mars.png "$API/chart.png?field=ash"</code></pre>
+
+  <h2>Planets and tokens</h2>
+  <p><code>POST /api/world</code> returns a token. Send it as the <code>X-World</code> header to work on that planet, and keep it private, because whoever has it can change the planet. Without the header, <code>GET</code> requests read the public planet. Every <code>POST</code> needs the header. Use the value <code>none</code> when you have no planet yet.</p>
+  <p><code>GET</code> takes its parameters from the query string, <code>POST</code> from a form-encoded body. Latitudes are positive north and longitudes positive east, both in degrees.</p>
+
+  <h2>Reading</h2>
+  <div class="scroll"><table class="api">
+    <thead><tr><th scope="col">GET</th><th scope="col">Parameters</th><th scope="col">Answer</th></tr></thead>
+    <tbody>
+      <tr><th scope="row">/api/catalogue</th><td></td><td>Scenarios, fields and the latitudes of the grid</td></tr>
+      <tr><th scope="row">/api/frame</th><td>field</td><td>Maps of height, wind and one field in the binary format below, with storms, fronts, highs and lows</td></tr>
+      <tr><th scope="row">/api/terrain</th><td></td><td>Relief and land share, same format</td></tr>
+      <tr><th scope="row">/api/point</th><td>lat, lon</td><td>Weather at a place. Without parameters: the pinned place and its hourly history</td></tr>
+      <tr><th scope="row">/api/analysis</th><td></td><td>Energy spectrum, averages by latitude, energy budget, city weather</td></tr>
+      <tr><th scope="row">/api/flight</th><td>lat1, lon1, lat2, lon2</td><td>Fastest route in the current wind, compared with the shortest</td></tr>
+      <tr><th scope="row">/api/bulletin</th><td></td><td>The shipping forecast</td></tr>
+      <tr><th scope="row">/api/chart.png</th><td>field</td><td>A chart, 1200 by 625 pixels</td></tr>
+      <tr><th scope="row">/api/daily</th><td></td><td>Today's challenge and the track of the storm so far</td></tr>
+      <tr><th scope="row">/api/health</th><td></td><td>Whether the server is up, and how many private planets are in use</td></tr>
+    </tbody>
+  </table></div>
+  <p>Fields: <code>synoptic</code> (rain and fronts, the default) <code>temp</code> <code>wind</code> <code>height</code> <code>vort</code> <code>water</code> <code>ash</code> <code>ice</code>.</p>
+
+  <h2>Changing</h2>
+  <div class="scroll"><table class="api">
+    <thead><tr><th scope="col">POST</th><th scope="col">Parameters</th><th scope="col">Effect</th></tr></thead>
+    <tbody>
+      <tr><th scope="row">/api/world</th><td>scenario, seed</td><td>Starts a planet. The scenario <code>live</code> copies the public one. The same seed gives the same weather</td></tr>
+      <tr><th scope="row">/api/world/step</th><td>n (1 to 24), field</td><td>Moves time forward and returns a frame</td></tr>
+      <tr><th scope="row">/api/world/brush</th><td>tool, lat, lon, radius (km), strength (0 to 1), field</td><td>Applies a tool and returns a frame</td></tr>
+      <tr><th scope="row">/api/world/dials</th><td>rotation, sun, co2, decl, storminess</td><td>Sets the dials you name and leaves the others</td></tr>
+      <tr><th scope="row">/api/world/pin</th><td>lat, lon</td><td>Moves the weather recorder</td></tr>
+      <tr><th scope="row">/api/world/balloon</th><td>lat, lon</td><td>Releases a balloon</td></tr>
+      <tr><th scope="row">/api/world/butterfly</th><td>lat, lon, or off=1</td><td>Starts or ends the twin experiment</td></tr>
+      <tr><th scope="row">/api/forecast</th><td>lat, lon, days (1 to 7), members (3 to 8)</td><td>Ensemble forecast for a place</td></tr>
+      <tr><th scope="row">/api/film.gif</th><td>field</td><td>The next three days as a film. The planet itself does not move on</td></tr>
+    </tbody>
+  </table></div>
+  <p>Tools: <code>low</code> <code>high</code> <code>jet</code> <code>heat</code> <code>cold</code> <code>wet</code> <code>dry</code> <code>volcano</code> <code>ice</code> <code>raise</code> <code>sink</code>.</p>
+
+  <h2>The frame format</h2>
+  <p>A frame is the text <code>FWX1</code>, a 32-bit little-endian length, a JSON header of that length, and then the map layers listed in the header. Each layer has 64 rows from north to south with 128 values from 0° eastwards. A stored integer <code>q</code> stands for <code>a + b * q</code>.</p>
+  <pre><code>import json, struct, urllib.request
+from array import array
+
+raw = urllib.request.urlopen("https://fortran.micutu.com/api/frame?field=temp").read()
+size = struct.unpack_from("&lt;i", raw, 4)[0]
+head = json.loads(raw[8:8 + size])
+at, maps = 8 + size, {}
+for layer in head["layers"]:
+    q = array("h" if layer["t"] == "i16" else "b")
+    q.frombytes(raw[at:at + 128 * 64 * q.itemsize])
+    at += 128 * 64 * q.itemsize
+    maps[layer["id"]] = [layer["a"] + layer["b"] * v for v in q]
+
+print(head["title"], "hour", head["hours"], "strongest wind", head["stats"]["wind"], "m/s")
+print("Highest temperature:", round(max(maps["f"]), 1))</code></pre>
+
+  <h2>Limits and errors</h2>
+  <ul>
+    <li>You can keep 3 planets at a time. A fourth replaces the oldest. A planet disappears after 40 minutes without a request.</li>
+    <li>Each visitor has a budget of computing time: 12 seconds saved up, refilled at 0.6 seconds per second. A step of one hour costs about 0.01 seconds, a forecast one to two.</li>
+    <li>Send requests for one planet one after the other.</li>
+  </ul>
+  <p>Errors are JSON with a code and a sentence: <code>{"error":"budget","message":"…"}</code>.</p>
+  <div class="scroll"><table class="api codes">
+    <thead><tr><th scope="col">Status</th><th scope="col">Meaning</th></tr></thead>
+    <tbody>
+      <tr><th scope="row">400</th><td>A parameter is missing or out of range. Nothing was changed</td></tr>
+      <tr><th scope="row">403</th><td>A <code>POST</code> without the <code>X-World</code> header</td></tr>
+      <tr><th scope="row">409</th><td>The planet is still busy with your previous request</td></tr>
+      <tr><th scope="row">410</th><td>The planet has expired. Start a new one</td></tr>
+      <tr><th scope="row">429</th><td>Too many requests, or the budget is used up. Wait a few seconds</td></tr>
+      <tr><th scope="row">503</th><td>All 48 private planets are in use, or the queue is full</td></tr>
+    </tbody>
+  </table></div>
+  <p>The weather is made up by a model, so please do not present it as a forecast for the real world. The code is <a href="https://github.com/Alexandru2984/fortran">on GitHub</a> if you want a server of your own.</p>
+</main>
+</body>
+</html>
